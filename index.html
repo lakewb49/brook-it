@@ -1,0 +1,2477 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B5D3B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BROOK-IT" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./favicon.svg" />
+  <title>BROOK-IT — Ethiopia News, Markets &amp; Guide</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            emeraldEt: {
+              50: '#EDF7F2',
+              100: '#D2ECDF',
+              500: '#10784D',
+              600: '#0B5D3B',
+              700: '#08472D',
+              800: '#063320',
+              900: '#0D1510'
+            },
+            goldEt: {
+              300: '#F8D47C',
+              400: '#F5B942',
+              500: '#D99A1E',
+              600: '#B57D12'
+            },
+            crimsonEt: {
+              500: '#DC3545',
+              600: '#B8292F',
+              700: '#8F1E23'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-page: #F6F7F4;
+      --bg-card: #FFFFFF;
+      --bg-elevated: #EDF2EE;
+      --text-primary: #132018;
+      --text-secondary: #4B5D51;
+      --border-subtle: rgba(11, 93, 59, 0.12);
+      --map-base: #DCE9E1;
+      --map-stroke: #FFFFFF;
+      --map-hover: #F5B942;
+      --map-active: #0B5D3B;
+    }
+
+    html.dark {
+      --bg-page: #0B120E;
+      --bg-card: #131F18;
+      --bg-elevated: #1A2B21;
+      --text-primary: #EFF5F0;
+      --text-secondary: #9DB2A4;
+      --border-subtle: rgba(245, 185, 66, 0.14);
+      --map-base: #1F3327;
+      --map-stroke: #0B120E;
+      --map-hover: #D99A1E;
+      --map-active: #169862;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    .card-surface {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .elevated-surface {
+      background: var(--bg-elevated);
+    }
+
+    .text-muted {
+      color: var(--text-secondary);
+    }
+
+    /* Tricolor Ethiopian woven-inspired top strip */
+    .eth-tricolor-bar {
+      height: 4px;
+      background: linear-gradient(90deg, #0B5D3B 0%, #0B5D3B 33.3%, #D99A1E 33.3%, #D99A1E 66.6%, #B8292F 66.6%, #B8292F 100%);
+    }
+
+    /* Breaking news marquee */
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: marqueeScroll 36s linear infinite;
+    }
+    .marquee-wrap:hover .marquee-track,
+    .marquee-wrap.paused .marquee-track {
+      animation-play-state: paused;
+    }
+
+    /* Hide scrollbar on horizontal chip rail */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Interactive map styling */
+    .eth-region-path {
+      fill: var(--map-base);
+      stroke: var(--map-stroke);
+      stroke-width: 1.1;
+      cursor: pointer;
+      transition: fill 0.18s ease, stroke 0.18s ease, filter 0.18s ease;
+    }
+    .eth-region-path:hover {
+      fill: var(--map-hover);
+      filter: drop-shadow(0 2px 6px rgba(217, 154, 30, 0.35));
+    }
+    .eth-region-path.active {
+      fill: var(--map-active);
+      stroke: #F5B942;
+      stroke-width: 2.2;
+    }
+    .eth-region-path.safety-low { fill: #10784D !important; opacity: 0.88; }
+    .eth-region-path.safety-caution { fill: #D99A1E !important; opacity: 0.88; }
+    .eth-region-path.safety-reconsider { fill: #E06A24 !important; opacity: 0.88; }
+    .eth-region-path.safety-high { fill: #B8292F !important; opacity: 0.9; }
+    .eth-region-path.active.safety-low,
+    .eth-region-path.active.safety-caution,
+    .eth-region-path.active.safety-reconsider,
+    .eth-region-path.active.safety-high {
+      stroke: #FFFFFF;
+      stroke-width: 2.5;
+      opacity: 1;
+    }
+
+    .map-pin {
+      cursor: pointer;
+      transition: transform 0.18s ease;
+    }
+    .map-pin:hover circle.pin-dot {
+      fill: #B8292F;
+      r: 7.5;
+    }
+    .map-pin.active circle.pin-dot {
+      fill: #F5B942;
+      stroke: #0B5D3B;
+      stroke-width: 2.5;
+    }
+
+    /* Smooth view transitions */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter {
+      animation: fadeSlideUp 0.22s ease-out;
+    }
+
+    /* Safe-area bottom padding for iPhone home indicator */
+    .bottom-nav-safe {
+      padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+    }
+
+    .hero-mesh {
+      background:
+        radial-gradient(circle at 85% 20%, rgba(245, 185, 66, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 12% 90%, rgba(184, 41, 47, 0.28) 0%, transparent 50%),
+        linear-gradient(135deg, #063320 0%, #0B5D3B 58%, #0E6E47 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-24 md:pb-10">
+
+  <!-- Top Tricolor Accent -->
+  <div class="eth-tricolor-bar sticky top-0 z-50"></div>
+
+  <!-- TOP MARKET BAR: Ethiopia Bonds & Stocks (High to Low) -->
+  <div id="marketBar" class="bg-[#091811] text-white border-b border-goldEt-400/20">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-goldEt-400 text-emeraldEt-900 font-extrabold text-[10px] uppercase tracking-wider">
+            <i data-lucide="trending-up" class="w-3 h-3"></i>
+            Markets
+          </span>
+          <span class="text-[11px] font-semibold text-white/90">Ethiopia Bonds &amp; ESX Stocks</span>
+          <span class="hidden sm:inline text-[10px] text-emerald-200/75 font-medium">Reference snapshot · USD/ETB 161.68 (Dec 23, 2026)</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <div class="inline-flex rounded-lg bg-white/10 p-0.5 text-[10px] font-semibold" role="group" aria-label="Market Instrument Filter">
+            <button type="button" data-market-tab="all" class="market-tab-btn px-2 py-0.5 rounded-md transition-colors">All</button>
+            <button type="button" data-market-tab="stock" class="market-tab-btn px-2 py-0.5 rounded-md transition-colors">ESX Stocks</button>
+            <button type="button" data-market-tab="bond" class="market-tab-btn px-2 py-0.5 rounded-md transition-colors">Bonds/T-Bills</button>
+          </div>
+          <button id="openFxFromMarketBtn" type="button"
+            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emeraldEt-600/85 hover:bg-emeraldEt-500 text-[10px] font-bold text-white transition-colors"
+            title="Open ETB Exchange Rates &amp; Converter">
+            <i data-lucide="arrow-left-right" class="w-3 h-3 text-goldEt-300"></i>
+            <span>ETB FX</span>
+          </button>
+          <button id="marketSortBtn" type="button"
+            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-goldEt-300 transition-colors"
+            title="Toggle High-to-Low or Low-to-High sorting">
+            <i data-lucide="arrow-down-wide-narrow" class="w-3 h-3"></i>
+            <span id="marketSortLabel">High → Low</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Horizontal Market Strip -->
+      <div id="marketStrip" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </div>
+  </div>
+
+  <!-- Sticky Main Header -->
+  <header class="sticky top-[4px] z-40 card-surface border-t-0 border-x-0 backdrop-blur-md bg-opacity-95 dark:bg-opacity-95">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <!-- Brand Identity -->
+      <button id="brandHomeBtn" type="button" class="flex items-center gap-2.5 text-left focus:outline-none shrink-0">
+<div class="shrink-0 flex items-center"><svg width="58" height="44" viewBox="0 0 180 138" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-xs" aria-label="BROOK-IT Ethiopia Map Logo">
+  <defs>
+    <linearGradient id="etMapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E8A57"/>
+      <stop offset="55%" stop-color="#0B5D3B"/>
+      <stop offset="100%" stop-color="#063823"/>
+    </linearGradient>
+    <linearGradient id="etTriLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0E8A57"/>
+      <stop offset="33%" stop-color="#F5B942"/>
+      <stop offset="68%" stop-color="#F5B942"/>
+      <stop offset="100%" stop-color="#B8292F"/>
+    </linearGradient>
+  </defs>
+  <!-- Recognizable stylized Ethiopia silhouette (incl. Ogaden horn east, Gambela west, Tigray north) -->
+  <path d="M56 12 L79 8 L100 18 L113 33 L125 51 L153 56 L172 68 L155 83 L129 97 L107 110 L95 123 L76 116 L59 124 L42 117 L27 104 L18 89 L10 73 L19 61 L25 46 L39 30 Z"
+        fill="url(#etMapGrad)" stroke="#F5B942" stroke-width="4.2" stroke-linejoin="round"/>
+  <!-- Subtle crimson accent edge along eastern horn -->
+  <path d="M125 51 L153 56 L172 68 L155 83 L129 97" stroke="#B8292F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Subtle top gold star accent -->
+  <circle cx="88" cy="36" r="6" fill="#F5B942" opacity="0.24"/>
+  <path d="M88 30.5 L89.5 34.4 L93.6 34.6 L90.4 37.1 L91.5 41 L88 38.7 L84.5 41 L85.6 37.1 L82.4 34.6 L86.5 34.4 Z" fill="#F5B942"/>
+  <!-- Wordmark inside Ethiopia silhouette -->
+  <text x="86" y="74" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="22" letter-spacing="0.6">BROOK-IT</text>
+  <!-- Tricolor underline accent -->
+  <rect x="44" y="81" width="84" height="4" rx="2" fill="url(#etTriLine)"/>
+  <text x="86" y="96" text-anchor="middle" fill="#F8D47C" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="8.2" letter-spacing="1.4">ETHIOPIA</text>
+</svg></div>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1.5">
+            <span class="font-extrabold tracking-tight text-base text-emeraldEt-700 dark:text-goldEt-400">BROOK-IT</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-crimsonEt-600 text-white">Live</span>
+          </div>
+          <p class="text-[11px] text-muted font-medium hidden sm:block">Ethiopia News, Regions &amp; Guide</p>
+        </div>
+      </button>
+
+      <!-- Desktop Inline Nav -->
+      <nav class="hidden md:flex items-center gap-1" aria-label="Primary Navigation">
+        <button data-nav="feed" class="nav-desktop-btn px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-colors">Feed</button>
+        <button data-nav="map" class="nav-desktop-btn px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-colors">Map</button>
+        <button data-nav="guide" class="nav-desktop-btn px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-colors">Guide</button>
+        <button data-nav="fx" class="nav-desktop-btn px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-colors">FX</button>
+        <button data-nav="sources" class="nav-desktop-btn px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-colors">Sources</button>
+        <button data-nav="saved" class="nav-desktop-btn px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-colors flex items-center gap-1">
+          Saved <span id="savedBadgeDesktop" class="hidden px-1.5 py-0.2 rounded-full text-[10px] bg-goldEt-400 text-emeraldEt-900 font-bold">0</span>
+        </button>
+        <button data-nav="post" class="nav-desktop-btn px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-colors">Post</button>
+      </nav>
+
+      <!-- Header Utility Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="sosHeaderBtn" type="button" title="Police &amp; Emergency Info"
+          class="h-9 px-2.5 rounded-xl bg-crimsonEt-600 hover:bg-crimsonEt-700 text-white text-xs font-extrabold flex items-center gap-1 shadow-xs transition-colors" aria-label="Police and Emergency SOS">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+          <span>SOS</span>
+        </button>
+        <button id="pwaInfoBtn" type="button" title="Web App &amp; Install Guide"
+          class="w-9 h-9 rounded-xl elevated-surface flex items-center justify-center hover:ring-2 hover:ring-goldEt-400/60 transition-all" aria-label="Install and Web App Info">
+          <i data-lucide="smartphone" class="w-4 h-4 text-emeraldEt-600 dark:text-goldEt-400"></i>
+        </button>
+        <button id="shareAppBtn" type="button" title="Copy Share Link"
+          class="w-9 h-9 rounded-xl elevated-surface hidden sm:flex items-center justify-center hover:ring-2 hover:ring-goldEt-400/60 transition-all" aria-label="Share App">
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+        </button>
+        <button id="themeToggleBtn" type="button" title="Toggle Dark/Light Mode"
+          class="w-9 h-9 rounded-xl elevated-surface flex items-center justify-center hover:ring-2 hover:ring-goldEt-400/60 transition-all" aria-label="Toggle Theme">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-goldEt-400"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Breaking News Ticker -->
+    <div class="bg-emeraldEt-800 dark:bg-emeraldEt-900 text-white text-xs overflow-hidden border-t border-goldEt-400/20">
+      <div class="max-w-5xl mx-auto flex items-center">
+        <div class="shrink-0 px-2.5 py-1.5 bg-crimsonEt-600 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1 z-10">
+          <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+          <span>Breaking</span>
+        </div>
+        <div id="marqueeWrap" class="marquee-wrap flex-1 overflow-hidden py-1.5 cursor-pointer" title="Tap to pause or resume ticker">
+          <div id="marqueeTrack" class="marquee-track"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-5xl mx-auto px-4 pt-4">
+
+    <!-- ======================= VIEW: FEED (HOME) ======================= -->
+    <section id="view-feed" class="app-view view-enter space-y-4">
+      <!-- PWA Notice Pill -->
+      <div class="card-surface rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-emeraldEt-500 shrink-0"></span>
+          <p class="truncate text-muted">
+            <strong class="text-[var(--text-primary)]">Mobile-first web app (PWA-ready)</strong> — works on Android &amp; iPhone browsers.
+          </p>
+        </div>
+        <button id="openInstallFromBanner" type="button" class="shrink-0 font-semibold text-emeraldEt-600 dark:text-goldEt-400 hover:underline">
+          How to add
+        </button>
+      </div>
+
+      <!-- Hero Featured Card -->
+      <article id="heroCard" class="hero-mesh rounded-3xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden">
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-3 flex-1">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-goldEt-400 text-emeraldEt-900 font-bold text-[10px] uppercase tracking-wider">Top Story</span>
+              <span class="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-white text-[10px] font-semibold">Addis Ababa • Dec 22, 2026</span>
+            </div>
+            <span class="text-[11px] text-white/80 font-medium">Al Jazeera</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold leading-snug tracking-tight">
+            Ethiopia Seeks $22.5bn Compensation From Egypt Over Nile Projects
+          </h1>
+          <p class="text-sm text-white/85 leading-relaxed max-w-2xl">
+            Addis Ababa is demanding more than $22.5 billion from Cairo, accusing Egypt of obstructing over 23 water development projects across the Nile basin.
+          </p>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <a href="https://www.aljazeera.com/where/ethiopia/" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-goldEt-400 hover:bg-goldEt-300 text-emeraldEt-900 font-bold text-xs transition-colors">
+              <span>Read Full Report</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+            <button id="heroOpenMapBtn" type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-colors">
+              <i data-lucide="map" class="w-3.5 h-3.5"></i>
+              <span>Regions &amp; Safety Map</span>
+            </button>
+            <button id="heroOpenGuideBtn" type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-colors">
+              <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+              <span>Visitor &amp; Resident Guide</span>
+            </button>
+            <button id="heroOpenFxBtn" type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-colors">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+              <span>ETB Exchange Rates</span>
+            </button>
+          </div>
+          </div>
+          <div class="hidden sm:flex flex-col items-center justify-center shrink-0 pl-2">
+            <svg width="146" height="112" viewBox="0 0 180 138" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-lg" aria-label="BROOK-IT Ethiopia Map Logo">
+  <defs>
+    <linearGradient id="etMapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E8A57"/>
+      <stop offset="55%" stop-color="#0B5D3B"/>
+      <stop offset="100%" stop-color="#063823"/>
+    </linearGradient>
+    <linearGradient id="etTriLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0E8A57"/>
+      <stop offset="33%" stop-color="#F5B942"/>
+      <stop offset="68%" stop-color="#F5B942"/>
+      <stop offset="100%" stop-color="#B8292F"/>
+    </linearGradient>
+  </defs>
+  <!-- Recognizable stylized Ethiopia silhouette (incl. Ogaden horn east, Gambela west, Tigray north) -->
+  <path d="M56 12 L79 8 L100 18 L113 33 L125 51 L153 56 L172 68 L155 83 L129 97 L107 110 L95 123 L76 116 L59 124 L42 117 L27 104 L18 89 L10 73 L19 61 L25 46 L39 30 Z"
+        fill="url(#etMapGrad)" stroke="#F5B942" stroke-width="4.2" stroke-linejoin="round"/>
+  <!-- Subtle crimson accent edge along eastern horn -->
+  <path d="M125 51 L153 56 L172 68 L155 83 L129 97" stroke="#B8292F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Subtle top gold star accent -->
+  <circle cx="88" cy="36" r="6" fill="#F5B942" opacity="0.24"/>
+  <path d="M88 30.5 L89.5 34.4 L93.6 34.6 L90.4 37.1 L91.5 41 L88 38.7 L84.5 41 L85.6 37.1 L82.4 34.6 L86.5 34.4 Z" fill="#F5B942"/>
+  <!-- Wordmark inside Ethiopia silhouette -->
+  <text x="86" y="74" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="22" letter-spacing="0.6">BROOK-IT</text>
+  <!-- Tricolor underline accent -->
+  <rect x="44" y="81" width="84" height="4" rx="2" fill="url(#etTriLine)"/>
+  <text x="86" y="96" text-anchor="middle" fill="#F8D47C" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="8.2" letter-spacing="1.4">ETHIOPIA</text>
+</svg>
+          </div>
+        </div>
+      </article>
+
+      <!-- Download BROOK-IT Banner (Web App / PWA-Ready — Native Store Coming Soon) -->
+      <section aria-label="Download BROOK-IT" class="card-surface rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="shrink-0"><svg width="76" height="58" viewBox="0 0 180 138" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-sm" aria-label="BROOK-IT Ethiopia Map Logo">
+  <defs>
+    <linearGradient id="etMapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E8A57"/>
+      <stop offset="55%" stop-color="#0B5D3B"/>
+      <stop offset="100%" stop-color="#063823"/>
+    </linearGradient>
+    <linearGradient id="etTriLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0E8A57"/>
+      <stop offset="33%" stop-color="#F5B942"/>
+      <stop offset="68%" stop-color="#F5B942"/>
+      <stop offset="100%" stop-color="#B8292F"/>
+    </linearGradient>
+  </defs>
+  <!-- Recognizable stylized Ethiopia silhouette (incl. Ogaden horn east, Gambela west, Tigray north) -->
+  <path d="M56 12 L79 8 L100 18 L113 33 L125 51 L153 56 L172 68 L155 83 L129 97 L107 110 L95 123 L76 116 L59 124 L42 117 L27 104 L18 89 L10 73 L19 61 L25 46 L39 30 Z"
+        fill="url(#etMapGrad)" stroke="#F5B942" stroke-width="4.2" stroke-linejoin="round"/>
+  <!-- Subtle crimson accent edge along eastern horn -->
+  <path d="M125 51 L153 56 L172 68 L155 83 L129 97" stroke="#B8292F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Subtle top gold star accent -->
+  <circle cx="88" cy="36" r="6" fill="#F5B942" opacity="0.24"/>
+  <path d="M88 30.5 L89.5 34.4 L93.6 34.6 L90.4 37.1 L91.5 41 L88 38.7 L84.5 41 L85.6 37.1 L82.4 34.6 L86.5 34.4 Z" fill="#F5B942"/>
+  <!-- Wordmark inside Ethiopia silhouette -->
+  <text x="86" y="74" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="22" letter-spacing="0.6">BROOK-IT</text>
+  <!-- Tricolor underline accent -->
+  <rect x="44" y="81" width="84" height="4" rx="2" fill="url(#etTriLine)"/>
+  <text x="86" y="96" text-anchor="middle" fill="#F8D47C" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="8.2" letter-spacing="1.4">ETHIOPIA</text>
+</svg></div>
+          <div class="space-y-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-extrabold text-sm sm:text-base tracking-tight">Download BROOK-IT</h2>
+              <span class="px-2 py-0.5 rounded-full bg-goldEt-400/20 text-goldEt-600 dark:text-goldEt-300 text-[10px] font-bold uppercase tracking-wider">Web App / Mobile Ready</span>
+            </div>
+            <p class="text-xs text-muted">Native App Store &amp; Google Play release coming soon. Tap a badge below to add BROOK-IT to your phone right now.</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <!-- Apple App Store Badge -->
+          <button type="button" data-open-store="ios"
+            class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#0B0F0D] hover:bg-[#1C2621] text-white border border-white/15 shadow-xs transition-all">
+            <svg width="20" height="24" viewBox="0 0 24 28" fill="currentColor" aria-hidden="true">
+              <path d="M19.6 14.8c0-3 2.5-4.5 2.6-4.6-1.4-2.1-3.6-2.4-4.4-2.4-1.9-.2-3.7 1.1-4.6 1.1-.9 0-2.4-1.1-3.9-1-2 0-3.9 1.2-4.9 3-2.1 3.7-.5 9.1 1.5 12.1 1 1.4 2.2 3 3.8 3 1.5-.1 2.1-1 3.9-1 1.8 0 2.3 1 3.9 1 1.6 0 2.7-1.4 3.7-2.9 1.2-1.7 1.6-3.3 1.7-3.4-.1 0-3.3-1.3-3.3-4.9zM16.6 5.6c.8-1 1.4-2.4 1.2-3.8-1.2 0-2.7.8-3.6 1.8-.8.9-1.4 2.3-1.2 3.7 1.4.1 2.7-.7 3.6-1.7z"/>
+            </svg>
+            <div class="text-left leading-tight">
+              <span class="block text-[9px] text-white/75 font-medium">Install for iPhone</span>
+              <span class="block text-xs font-bold tracking-tight">App Store</span>
+              <span class="block text-[8px] text-goldEt-300 font-semibold uppercase">Coming Soon • PWA</span>
+            </div>
+          </button>
+
+          <!-- Google Play Store Badge -->
+          <button type="button" data-open-store="android"
+            class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#0B0F0D] hover:bg-[#1C2621] text-white border border-white/15 shadow-xs transition-all">
+            <svg width="20" height="22" viewBox="0 0 24 26" fill="none" aria-hidden="true">
+              <path d="M1.2 1.2C0.9 1.5 0.7 2 0.7 2.7V23.3C0.7 24 0.9 24.5 1.2 24.8L1.3 24.9L12.8 13.4V13.1V12.8L1.3 1.1L1.2 1.2Z" fill="#00D2FF"/>
+              <path d="M16.6 17.2L12.8 13.4V13.1V12.8L16.6 9L16.7 9.1L21.3 11.7C22.6 12.4 22.6 13.7 21.3 14.4L16.7 17.1L16.6 17.2Z" fill="#FFCE00"/>
+              <path d="M16.7 17.1L12.8 13.1L1.2 24.8C1.6 25.3 2.3 25.3 3.2 24.8L16.7 17.1Z" fill="#FF3A44"/>
+              <path d="M16.7 9.1L3.2 1.4C2.3 0.9 1.6 0.9 1.2 1.4L12.8 13.1L16.7 9.1Z" fill="#00E676"/>
+            </svg>
+            <div class="text-left leading-tight">
+              <span class="block text-[9px] text-white/75 font-medium">Install for Android</span>
+              <span class="block text-xs font-bold tracking-tight">Google Play</span>
+              <span class="block text-[8px] text-goldEt-300 font-semibold uppercase">Coming Soon • PWA</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- Search + Region Quick Bar -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="searchInput" type="search" placeholder="Search Ethiopia news, regions, sources..."
+            class="w-full pl-10 pr-9 py-2.5 rounded-2xl card-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500/50 dark:focus:ring-goldEt-400/50" />
+          <button id="clearSearchBtn" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-crimsonEt-600" aria-label="Clear search">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <button id="activeRegionPill" type="button"
+          class="hidden shrink-0 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl bg-emeraldEt-600 text-white text-xs font-bold shadow-sm hover:bg-emeraldEt-700 transition-colors">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5 text-goldEt-400"></i>
+          <span id="activeRegionPillLabel">Region</span>
+          <i data-lucide="x" class="w-3.5 h-3.5 opacity-80"></i>
+        </button>
+      </div>
+
+      <!-- Category Filter Chips -->
+      <div id="categoryChips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label="News Categories"></div>
+
+      <!-- Feed Header Stats -->
+      <div class="flex items-center justify-between pt-1">
+        <h2 id="feedHeading" class="text-sm font-bold tracking-tight flex items-center gap-2">
+          <span>Latest Headlines</span>
+          <span id="feedCount" class="text-xs font-semibold px-2 py-0.5 rounded-full elevated-surface text-muted">0</span>
+        </h2>
+        <button id="resetAllFiltersBtn" type="button" class="hidden text-xs font-semibold text-crimsonEt-600 dark:text-goldEt-400 hover:underline">
+          Reset filters
+        </button>
+      </div>
+
+      <!-- News Cards Grid -->
+      <div id="newsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+      <!-- Empty State -->
+      <div id="feedEmpty" class="hidden card-surface rounded-3xl p-8 text-center space-y-3">
+        <div class="w-12 h-12 rounded-2xl elevated-surface mx-auto flex items-center justify-center">
+          <i data-lucide="newspaper" class="w-6 h-6 text-muted"></i>
+        </div>
+        <p class="font-bold text-sm">No matching stories found</p>
+        <p class="text-xs text-muted max-w-xs mx-auto">Try clearing your search or switching to a different category or region.</p>
+        <button id="emptyResetBtn" type="button" class="px-4 py-2 rounded-xl bg-emeraldEt-600 text-white text-xs font-bold hover:bg-emeraldEt-700 transition-colors">
+          Show All Stories
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================= VIEW: INTERACTIVE MAP & SAFETY LAYER ======================= -->
+    <section id="view-map" class="app-view hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold tracking-tight">Interactive Map of Ethiopia</h2>
+          <p class="text-xs text-muted">Tap any region or capital pin to filter news, or enable the Safety Layer overlay.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="toggleSafetyLayerBtn" type="button"
+            class="px-3 py-1.5 rounded-xl border border-goldEt-500/40 bg-goldEt-400/15 text-emeraldEt-800 dark:text-goldEt-300 text-xs font-bold flex items-center gap-1.5 hover:bg-goldEt-400/25 transition-colors">
+            <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+            <span id="toggleSafetyLayerLabel">Show Safety Layer</span>
+          </button>
+          <button id="mapSosBtn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-crimsonEt-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-crimsonEt-700 transition-colors">
+            <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
+            <span>Police / SOS</span>
+          </button>
+          <button id="mapClearRegionBtn" type="button"
+            class="hidden px-3 py-1.5 rounded-xl elevated-surface text-xs font-bold hover:ring-1 hover:ring-emeraldEt-500 transition-colors">
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Safety Advisory Disclaimer Banner -->
+      <div id="safetyDisclaimerBanner" class="hidden card-surface rounded-2xl p-3.5 border-l-4 border-l-crimsonEt-600 space-y-2 text-xs">
+        <div class="flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-crimsonEt-600 shrink-0 mt-0.5"></i>
+          <div class="space-y-1">
+            <p class="font-bold">Travel Safety Layer Disclaimer</p>
+            <p class="text-muted leading-relaxed">
+              General status colors summarize public advisory snapshots from the US State Department (Aug 27, 2026) and UK FCDO (Nov 30 / Dec 23, 2026). Conditions can change rapidly — always verify official government advisories before traveling.
+            </p>
+            <div class="flex flex-wrap gap-3 pt-1 font-semibold">
+              <a href="https://travel.state.gov/en/international-travel/travel-advisories/ethiopia.html" target="_blank" rel="noopener noreferrer" class="text-emeraldEt-600 dark:text-goldEt-400 hover:underline">US State Dept →</a>
+              <a href="https://www.gov.uk/foreign-travel-advice/ethiopia" target="_blank" rel="noopener noreferrer" class="text-emeraldEt-600 dark:text-goldEt-400 hover:underline">UK FCDO →</a>
+              <a href="https://et.usembassy.gov/travel-advisory-ethiopia-august-27-2026/" target="_blank" rel="noopener noreferrer" class="text-emeraldEt-600 dark:text-goldEt-400 hover:underline">US Embassy Ethiopia →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Map Canvas Card -->
+        <div class="lg:col-span-7 card-surface rounded-3xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span id="mapStatusDot" class="w-2 h-2 rounded-full bg-goldEt-400 animate-pulse"></span>
+              <span id="mapStatusText" class="font-medium text-muted">Loading Ethiopia boundaries…</span>
+            </div>
+            <div id="mapLegendStandard" class="flex items-center gap-3 text-[10px] font-semibold text-muted">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--map-base)] border border-emeraldEt-600/20"></span>Region</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emeraldEt-600 border border-goldEt-400"></span>Selected</span>
+            </div>
+            <div id="mapLegendSafety" class="hidden flex flex-wrap items-center gap-2 text-[10px] font-semibold text-muted">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#10784D]"></span>Lower</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#D99A1E]"></span>Caution</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#E06A24]"></span>Reconsider</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#B8292F]"></span>Do Not Travel</span>
+            </div>
+          </div>
+
+          <div id="ethiopiaMapContainer" class="relative w-full h-[340px] sm:h-[400px] rounded-2xl elevated-surface overflow-hidden flex items-center justify-center">
+            <div id="mapLoader" class="text-center space-y-2 p-4">
+              <div class="w-7 h-7 border-2 border-emeraldEt-600 border-t-goldEt-400 rounded-full animate-spin mx-auto"></div>
+              <p class="text-xs text-muted font-medium">Rendering real Ethiopia vector boundaries…</p>
+            </div>
+          </div>
+
+          <p class="text-[10px] text-muted flex items-center justify-between gap-2">
+            <span>Boundaries: geoBoundaries ADM1 / Natural Earth via jsDelivr</span>
+            <span id="mapModeLabel" class="font-semibold">Vector Map</span>
+          </p>
+        </div>
+
+        <!-- Region Detail & Selector Panel -->
+        <div class="lg:col-span-5 space-y-3">
+          <div id="regionInfoCard" class="card-surface rounded-3xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-[10px] uppercase tracking-wider font-bold text-emeraldEt-600 dark:text-goldEt-400">Selected Region</p>
+                <h3 id="regionInfoTitle" class="text-base font-extrabold mt-0.5">All of Ethiopia</h3>
+                <p id="regionInfoCapital" class="text-xs text-muted">14 regions &amp; chartered cities</p>
+              </div>
+              <span id="regionStoryCountBadge" class="px-2.5 py-1 rounded-full bg-goldEt-400/20 text-goldEt-600 dark:text-goldEt-300 text-xs font-bold">0 stories</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="elevated-surface rounded-xl p-2.5">
+                <span class="text-[10px] text-muted uppercase font-semibold block">2025 Population</span>
+                <span id="regionInfoPop" class="font-bold text-sm">133.6M+</span>
+              </div>
+              <div class="elevated-surface rounded-xl p-2.5">
+                <span class="text-[10px] text-muted uppercase font-semibold block">Area (km²)</span>
+                <span id="regionInfoArea" class="font-bold text-sm">1,127,127</span>
+              </div>
+            </div>
+
+            <!-- Regional Safety Status Box -->
+            <div id="regionSafetyBox" class="elevated-surface rounded-2xl p-3 space-y-1 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] uppercase tracking-wider font-bold text-muted">General Safety Status</span>
+                <span id="regionSafetyBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-goldEt-400/25 text-goldEt-600 dark:text-goldEt-300">Verify Advisory</span>
+              </div>
+              <p id="regionSafetyNote" class="text-muted leading-relaxed">Select a region to see general advisory notes based on US State Dept &amp; UK FCDO snapshots.</p>
+            </div>
+
+            <button id="jumpToFilteredFeedBtn" type="button"
+              class="w-full py-2.5 rounded-xl bg-emeraldEt-600 hover:bg-emeraldEt-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+              <span>View Filtered Stories in Feed</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Region Chips Directory -->
+          <div class="card-surface rounded-3xl p-4 space-y-2.5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-muted">Browse by Region</h4>
+            <div id="regionChipGrid" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline Regional Stories Preview -->
+      <div class="space-y-2.5 pt-1">
+        <h3 id="mapStoriesHeading" class="text-sm font-bold">Regional Highlights</h3>
+        <div id="mapStoriesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- ======================= VIEW: UNIFIED VISITOR & RESIDENT GUIDE ======================= -->
+    <section id="view-guide" class="app-view hidden space-y-4">
+      <div class="hero-mesh rounded-3xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-goldEt-400 text-emeraldEt-900 font-bold text-[10px] uppercase tracking-wider">
+            <i data-lucide="compass" class="w-3 h-3"></i>
+            Visitors &amp; Residents
+          </div>
+          <h2 class="text-xl font-extrabold tracking-tight">Explore &amp; Live in Ethiopia</h2>
+          <p class="text-xs text-white/85 max-w-xl leading-relaxed">
+            Verified restaurants, guesthouses, hotels, shopping malls, banking &amp; mobile money, housing portals, and arrival essentials.
+          </p>
+        </div>
+        <button id="guideSosBtn" type="button"
+          class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-crimsonEt-600 hover:bg-crimsonEt-700 text-white text-xs font-extrabold shadow-md transition-colors">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+          <span>Emergency &amp; Police</span>
+        </button>
+      </div>
+
+      <!-- Search + Area Dropdown -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="guideSearchInput" type="search" placeholder="Search hotels, banks, SIM, rentals, malls..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-2xl card-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500/50 dark:focus:ring-goldEt-400/50" />
+        </div>
+        <select id="guideAreaSelect" aria-label="Filter Guide by Area"
+          class="sm:w-52 px-3.5 py-2.5 rounded-2xl card-surface text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emeraldEt-500/50">
+        </select>
+      </div>
+
+      <!-- Guide Category Chips -->
+      <div id="guideCategoryChips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+      <!-- Count & Reset -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <p class="text-xs font-bold text-muted"><span id="guideCount">0</span> verified listings</p>
+          <button type="button" data-nav="fx" class="px-2.5 py-1 rounded-lg bg-emeraldEt-600/12 text-emeraldEt-700 dark:text-goldEt-400 text-[11px] font-bold hover:underline inline-flex items-center gap-1">
+            <i data-lucide="arrow-left-right" class="w-3 h-3"></i><span>ETB FX Converter</span>
+          </button>
+        </div>
+        <button id="guideResetBtn" type="button" class="hidden text-xs font-semibold text-crimsonEt-600 dark:text-goldEt-400 hover:underline">Reset guide filters</button>
+      </div>
+
+      <!-- Guide Cards Grid -->
+      <div id="guideGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- ======================= VIEW: ETB EXCHANGE RATES & CONVERTER ======================= -->
+    <section id="view-fx" class="app-view hidden space-y-4">
+      <div class="hero-mesh rounded-3xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-goldEt-400 text-emeraldEt-900 font-bold text-[10px] uppercase tracking-wider">
+            <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
+            ETB FX Reference
+          </div>
+          <h2 class="text-xl font-extrabold tracking-tight">Ethiopian Birr Exchange Rates</h2>
+          <p class="text-xs text-white/85 max-w-xl leading-relaxed">
+            Reference mid-market &amp; NBE indicative rates for 19 major global and regional currencies. Snapshot date: <strong>Dec 23, 2026</strong>.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-[11px] font-bold shrink-0">
+          <a href="https://nbe.gov.et/exchange/" target="_blank" rel="noopener noreferrer"
+            class="px-3 py-2 rounded-xl bg-goldEt-400 text-emeraldEt-900 hover:bg-goldEt-300 transition-colors inline-flex items-center gap-1">
+            <span>NBE Rates</span><i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+          <a href="https://exchange.et/" target="_blank" rel="noopener noreferrer"
+            class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white transition-colors inline-flex items-center gap-1">
+            <span>30 Banks (exchange.et)</span><i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Interactive Currency Converter -->
+      <div class="card-surface rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold">Quick Currency Converter</h3>
+          <button id="fxSwapBtn" type="button" class="px-2.5 py-1 rounded-xl elevated-surface text-xs font-bold inline-flex items-center gap-1 hover:ring-1 hover:ring-goldEt-400">
+            <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-emeraldEt-600 dark:text-goldEt-400"></i>
+            <span id="fxDirectionLabel">Foreign → ETB</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div class="space-y-1">
+            <label for="fxAmountInput" class="text-[11px] font-bold text-muted block">Amount</label>
+            <input id="fxAmountInput" type="number" min="0" step="any" value="100"
+              class="w-full px-3.5 py-2.5 rounded-xl elevated-surface text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emeraldEt-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="fxCurrencySelect" class="text-[11px] font-bold text-muted block">Currency</label>
+            <select id="fxCurrencySelect"
+              class="w-full px-3.5 py-2.5 rounded-xl elevated-surface text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emeraldEt-500"></select>
+          </div>
+          <div class="elevated-surface rounded-xl px-3.5 py-2 border border-emeraldEt-600/20">
+            <span class="text-[10px] uppercase tracking-wider font-bold text-muted block">Converted Estimate</span>
+            <span id="fxResultOutput" class="text-lg font-extrabold text-emeraldEt-700 dark:text-goldEt-400">16,168.00 ETB</span>
+          </div>
+        </div>
+        <p class="text-[10px] text-muted">Note: Commercial banks typically apply a ~2% buy/sell spread (e.g., Dec 22, 2026 USD avg bank buy ~161.9 ETB / sell ~165.1 ETB via exchange.et).</p>
+      </div>
+
+      <!-- Search & Sort Controls -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="fxSearchInput" type="search" placeholder="Search currency code, name, or region (e.g., USD, Kenya, Gulf)..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-2xl card-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500/50" />
+        </div>
+        <div class="flex gap-2">
+          <select id="fxRegionFilter" aria-label="Filter currencies by region"
+            class="px-3.5 py-2.5 rounded-2xl card-surface text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emeraldEt-500">
+            <option value="All">All Regions</option>
+            <option value="Major Global">Major Global</option>
+            <option value="Middle East / Gulf">Middle East / Gulf</option>
+            <option value="Africa">Africa</option>
+            <option value="Asia-Pacific">Asia-Pacific</option>
+            <option value="Nordic">Nordic</option>
+          </select>
+          <button id="fxTableSortBtn" type="button"
+            class="px-3.5 py-2.5 rounded-2xl bg-emeraldEt-600 text-white text-xs font-bold shrink-0 inline-flex items-center gap-1 hover:bg-emeraldEt-700">
+            <i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i>
+            <span id="fxTableSortLabel">High → Low</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Rates Table -->
+      <div class="card-surface rounded-3xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="elevated-surface text-[10px] uppercase tracking-wider text-muted font-bold">
+              <tr>
+                <th class="px-4 py-3">Currency</th>
+                <th class="px-3 py-3 hidden sm:table-cell">Region</th>
+                <th class="px-3 py-3 text-right">1 Unit → ETB</th>
+                <th class="px-3 py-3 text-right hidden md:table-cell">Est. Buy / Sell</th>
+                <th class="px-4 py-3 text-right">Source / Ref</th>
+              </tr>
+            </thead>
+            <tbody id="fxTableBody" class="divide-y divide-[var(--border-subtle)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= VIEW: SOURCES & PORTALS ======================= -->
+    <section id="view-sources" class="app-view hidden space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-lg font-extrabold tracking-tight">Live Sources &amp; Portals</h2>
+        <p class="text-xs text-muted">Direct links to verified Ethiopian, regional, business, and global diaspora outlets.</p>
+      </div>
+
+      <div id="sourceFilterChips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="sourcesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- ======================= VIEW: SAVED BOOKMARKS ======================= -->
+    <section id="view-saved" class="app-view hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold tracking-tight">Saved Stories</h2>
+          <p class="text-xs text-muted">Stored privately on your device using local storage.</p>
+        </div>
+        <button id="clearSavedBtn" type="button"
+          class="hidden px-3 py-1.5 rounded-xl bg-crimsonEt-600/10 text-crimsonEt-600 dark:text-red-400 text-xs font-bold hover:bg-crimsonEt-600/20 transition-colors">
+          Clear All
+        </button>
+      </div>
+
+      <div id="savedGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+      <div id="savedEmpty" class="card-surface rounded-3xl p-8 text-center space-y-3">
+        <div class="w-12 h-12 rounded-2xl elevated-surface mx-auto flex items-center justify-center">
+          <i data-lucide="bookmark" class="w-6 h-6 text-muted"></i>
+        </div>
+        <p class="font-bold text-sm">No bookmarked stories yet</p>
+        <p class="text-xs text-muted max-w-xs mx-auto">Tap the bookmark icon on any story card to save it here for quick reading later.</p>
+        <button id="goToFeedFromSavedBtn" type="button" class="px-4 py-2 rounded-xl bg-emeraldEt-600 text-white text-xs font-bold hover:bg-emeraldEt-700 transition-colors">
+          Browse Headlines
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================= VIEW: ADD A POST / TIP ======================= -->
+    <section id="view-post" class="app-view hidden space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-lg font-extrabold tracking-tight">Add a Post or News Tip</h2>
+        <p class="text-xs text-muted">Submit a verified link or local update. Entries save locally in your browser feed.</p>
+      </div>
+
+      <form id="postForm" class="card-surface rounded-3xl p-5 space-y-4" novalidate>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="sm:col-span-2 space-y-1">
+            <label for="postTitle" class="text-xs font-bold block">Headline <span class="text-crimsonEt-600">*</span></label>
+            <input id="postTitle" type="text" required maxlength="140" placeholder="e.g., New tech hub opens in Hawassa Industrial Park"
+              class="w-full px-3.5 py-2.5 rounded-xl elevated-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500" />
+          </div>
+
+          <div class="sm:col-span-2 space-y-1">
+            <label for="postUrl" class="text-xs font-bold block">Source URL (https://) <span class="text-crimsonEt-600">*</span></label>
+            <input id="postUrl" type="url" required placeholder="https://example.com/article"
+              class="w-full px-3.5 py-2.5 rounded-xl elevated-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500" />
+          </div>
+
+          <div class="space-y-1">
+            <label for="postSource" class="text-xs font-bold block">Outlet / Contributor Name <span class="text-crimsonEt-600">*</span></label>
+            <input id="postSource" type="text" required maxlength="60" placeholder="e.g., Addis Standard or Local Reporter"
+              class="w-full px-3.5 py-2.5 rounded-xl elevated-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500" />
+          </div>
+
+          <div class="space-y-1">
+            <label for="postCategory" class="text-xs font-bold block">Category</label>
+            <select id="postCategory" class="w-full px-3.5 py-2.5 rounded-xl elevated-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500">
+              <option value="Top Stories">Top Stories</option>
+              <option value="Inside Ethiopia">Inside Ethiopia</option>
+              <option value="Global &amp; Diaspora">Global &amp; Diaspora</option>
+              <option value="Tech &amp; Business">Tech &amp; Business</option>
+              <option value="Culture &amp; Sports">Culture &amp; Sports</option>
+              <option value="Regions">Regions</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2 space-y-1">
+            <label for="postRegion" class="text-xs font-bold block">Region</label>
+            <select id="postRegion" class="w-full px-3.5 py-2.5 rounded-xl elevated-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500"></select>
+          </div>
+
+          <div class="sm:col-span-2 space-y-1">
+            <label for="postSummary" class="text-xs font-bold block">Brief Summary <span class="text-crimsonEt-600">*</span></label>
+            <textarea id="postSummary" rows="3" required maxlength="320" placeholder="Summarize what happened and why it matters..."
+              class="w-full px-3.5 py-2.5 rounded-xl elevated-surface text-sm focus:outline-none focus:ring-2 focus:ring-emeraldEt-500 resize-none"></textarea>
+          </div>
+        </div>
+
+        <p id="postFormError" class="hidden text-xs font-semibold text-crimsonEt-600 bg-crimsonEt-600/10 rounded-xl px-3 py-2"></p>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span class="text-[11px] text-muted">Marked as <strong>Community Tip</strong> in your local feed.</span>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emeraldEt-600 hover:bg-emeraldEt-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Publish to Local Feed</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="space-y-2.5">
+        <h3 class="text-sm font-bold">Your Submitted Posts (<span id="userPostsCount">0</span>)</h3>
+        <div id="userPostsList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar (6 tabs, compact for Android & iPhone) -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 card-surface border-b-0 border-x-0 bottom-nav-safe backdrop-blur-md bg-opacity-95 dark:bg-opacity-95" aria-label="Bottom Navigation">
+    <div class="grid grid-cols-6 h-16 max-w-lg mx-auto">
+      <button data-nav="feed" class="nav-mobile-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors">
+        <i data-lucide="home" class="w-4 h-4"></i>
+        <span>Feed</span>
+      </button>
+      <button data-nav="map" class="nav-mobile-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors">
+        <i data-lucide="map" class="w-4 h-4"></i>
+        <span>Map</span>
+      </button>
+      <button data-nav="guide" class="nav-mobile-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors">
+        <i data-lucide="compass" class="w-4 h-4"></i>
+        <span>Guide</span>
+      </button>
+      <button data-nav="sources" class="nav-mobile-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors">
+        <i data-lucide="globe" class="w-4 h-4"></i>
+        <span>Sources</span>
+      </button>
+      <button data-nav="saved" class="nav-mobile-btn relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors">
+        <i data-lucide="bookmark" class="w-4 h-4"></i>
+        <span>Saved</span>
+        <span id="savedBadgeMobile" class="hidden absolute top-1.5 right-2.5 min-w-[15px] h-4 px-1 rounded-full text-[9px] font-extrabold bg-goldEt-400 text-emeraldEt-900 flex items-center justify-center">0</span>
+      </button>
+      <button data-nav="post" class="nav-mobile-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors">
+        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+        <span>Post</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- POLICE & EMERGENCY SOS MODAL -->
+  <div id="sosModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="sosModalTitle">
+    <div class="card-surface rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl view-enter">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-crimsonEt-600 flex items-center justify-center shrink-0 text-white">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="sosModalTitle" class="font-extrabold text-base">Ethiopia Police &amp; Emergency</h3>
+            <p class="text-xs text-muted">Tap a number to dial from a phone</p>
+          </div>
+        </div>
+        <button id="closeSosModalBtn" type="button" class="w-8 h-8 rounded-lg elevated-surface flex items-center justify-center" aria-label="Close emergency modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 text-xs">
+        <a href="tel:991" class="elevated-surface hover:ring-2 hover:ring-crimsonEt-600 rounded-2xl p-3 flex flex-col gap-0.5 transition-all">
+          <span class="text-[10px] uppercase font-bold text-crimsonEt-600">Addis Police</span>
+          <span class="text-xl font-extrabold">991</span>
+          <span class="text-[10px] text-muted">Emergency line</span>
+        </a>
+        <a href="tel:907" class="elevated-surface hover:ring-2 hover:ring-crimsonEt-600 rounded-2xl p-3 flex flex-col gap-0.5 transition-all">
+          <span class="text-[10px] uppercase font-bold text-crimsonEt-600">Ambulance</span>
+          <span class="text-xl font-extrabold">907</span>
+          <span class="text-[10px] text-muted">Addis Ababa wide</span>
+        </a>
+        <a href="tel:939" class="elevated-surface hover:ring-2 hover:ring-crimsonEt-600 rounded-2xl p-3 flex flex-col gap-0.5 transition-all">
+          <span class="text-[10px] uppercase font-bold text-goldEt-600 dark:text-goldEt-400">Fire Brigade</span>
+          <span class="text-xl font-extrabold">939</span>
+          <span class="text-[10px] text-muted">Fire &amp; rescue</span>
+        </a>
+        <a href="tel:945" class="elevated-surface hover:ring-2 hover:ring-emeraldEt-600 rounded-2xl p-3 flex flex-col gap-0.5 transition-all">
+          <span class="text-[10px] uppercase font-bold text-emeraldEt-600 dark:text-goldEt-400">Traffic Police</span>
+          <span class="text-xl font-extrabold">945</span>
+          <span class="text-[10px] text-muted">Road accidents</span>
+        </a>
+        <a href="tel:911" class="elevated-surface rounded-2xl p-3 flex flex-col gap-0.5 col-span-2 sm:col-span-1">
+          <span class="text-[10px] uppercase font-bold text-muted">General Emergency</span>
+          <span class="text-lg font-extrabold">911</span>
+        </a>
+        <a href="tel:620" class="elevated-surface rounded-2xl p-3 flex flex-col gap-0.5 col-span-2 sm:col-span-1">
+          <span class="text-[10px] uppercase font-bold text-muted">Dire Dawa Police</span>
+          <span class="text-lg font-extrabold">620</span>
+        </a>
+      </div>
+
+      <div class="elevated-surface rounded-2xl p-3 space-y-1.5 text-xs">
+        <p class="font-bold text-[11px] uppercase tracking-wider text-muted">Direct Police Lines</p>
+        <p><strong>Federal Police:</strong> <a href="tel:+251115526303" class="text-emeraldEt-600 dark:text-goldEt-400 font-semibold hover:underline">+251 11 552 6303</a></p>
+        <p><strong>Addis Ababa Police:</strong> <a href="tel:+251111110111" class="text-emeraldEt-600 dark:text-goldEt-400 font-semibold hover:underline">+251 11 111 0111</a></p>
+        <p><strong>Dire Dawa Fire &amp; Disaster:</strong> <a href="tel:+251251121371" class="text-emeraldEt-600 dark:text-goldEt-400 font-semibold hover:underline">+251 25 112 1371</a></p>
+      </div>
+
+      <div class="space-y-1.5 text-xs">
+        <p class="font-bold text-[11px] uppercase tracking-wider text-muted">Official Advisories &amp; Embassy Contacts</p>
+        <a href="https://travel.state.gov/en/international-travel/travel-advisories/ethiopia.html" target="_blank" rel="noopener noreferrer"
+          class="flex items-center justify-between px-3 py-2 rounded-xl card-surface hover:border-emeraldEt-500 font-semibold">
+          <span>US State Dept — Ethiopia Travel Advisory</span>
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-muted"></i>
+        </a>
+        <a href="https://www.gov.uk/foreign-travel-advice/ethiopia" target="_blank" rel="noopener noreferrer"
+          class="flex items-center justify-between px-3 py-2 rounded-xl card-surface hover:border-emeraldEt-500 font-semibold">
+          <span>UK FCDO — Ethiopia Travel Advice</span>
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-muted"></i>
+        </a>
+        <a href="https://et.diplomatie.gouv.fr/en/en/node/7" target="_blank" rel="noopener noreferrer"
+          class="flex items-center justify-between px-3 py-2 rounded-xl card-surface hover:border-emeraldEt-500 font-semibold">
+          <span>France in Ethiopia — Emergency Numbers</span>
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-muted"></i>
+        </a>
+      </div>
+
+      <p class="text-[10px] text-muted leading-relaxed">
+        Disclaimer: Response times vary by location and traffic. Conditions can change rapidly—always verify current advisories and local guidance.
+      </p>
+
+      <button id="closeSosModalOkBtn" type="button" class="w-full py-2.5 rounded-xl bg-emeraldEt-600 hover:bg-emeraldEt-700 text-white text-xs font-bold transition-colors">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <!-- PWA Install / Web App Info Modal -->
+  <div id="pwaModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="pwaModalTitle">
+    <div class="card-surface rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl view-enter">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+<div class="shrink-0"><svg width="66" height="50" viewBox="0 0 180 138" fill="none" xmlns="http://www.w3.org/2000/svg" class="" aria-label="BROOK-IT Ethiopia Map Logo">
+  <defs>
+    <linearGradient id="etMapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E8A57"/>
+      <stop offset="55%" stop-color="#0B5D3B"/>
+      <stop offset="100%" stop-color="#063823"/>
+    </linearGradient>
+    <linearGradient id="etTriLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0E8A57"/>
+      <stop offset="33%" stop-color="#F5B942"/>
+      <stop offset="68%" stop-color="#F5B942"/>
+      <stop offset="100%" stop-color="#B8292F"/>
+    </linearGradient>
+  </defs>
+  <!-- Recognizable stylized Ethiopia silhouette (incl. Ogaden horn east, Gambela west, Tigray north) -->
+  <path d="M56 12 L79 8 L100 18 L113 33 L125 51 L153 56 L172 68 L155 83 L129 97 L107 110 L95 123 L76 116 L59 124 L42 117 L27 104 L18 89 L10 73 L19 61 L25 46 L39 30 Z"
+        fill="url(#etMapGrad)" stroke="#F5B942" stroke-width="4.2" stroke-linejoin="round"/>
+  <!-- Subtle crimson accent edge along eastern horn -->
+  <path d="M125 51 L153 56 L172 68 L155 83 L129 97" stroke="#B8292F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Subtle top gold star accent -->
+  <circle cx="88" cy="36" r="6" fill="#F5B942" opacity="0.24"/>
+  <path d="M88 30.5 L89.5 34.4 L93.6 34.6 L90.4 37.1 L91.5 41 L88 38.7 L84.5 41 L85.6 37.1 L82.4 34.6 L86.5 34.4 Z" fill="#F5B942"/>
+  <!-- Wordmark inside Ethiopia silhouette -->
+  <text x="86" y="74" text-anchor="middle" fill="#FFFFFF" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="22" letter-spacing="0.6">BROOK-IT</text>
+  <!-- Tricolor underline accent -->
+  <rect x="44" y="81" width="84" height="4" rx="2" fill="url(#etTriLine)"/>
+  <text x="86" y="96" text-anchor="middle" fill="#F8D47C" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="8.2" letter-spacing="1.4">ETHIOPIA</text>
+</svg></div>
+          <div>
+            <h3 id="pwaModalTitle" class="font-extrabold text-base">About BROOK-IT Web App</h3>
+            <p class="text-xs text-muted">Shareable, mobile-first (PWA-ready)</p>
+          </div>
+        </div>
+        <button id="closePwaModalBtn" type="button" class="w-8 h-8 rounded-lg elevated-surface flex items-center justify-center" aria-label="Close modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-muted leading-relaxed">
+        <strong>BROOK-IT</strong> is currently a shareable mobile-first web app (PWA-ready). <strong>Native Apple App Store &amp; Google Play releases are coming soon</strong>—install it instantly from your phone browser using the steps below.
+      </p>
+      <div class="grid grid-cols-2 gap-2 text-[10px] font-bold">
+        <div id="storeFocusIos" class="rounded-xl px-3 py-2 bg-[#0B0F0D] text-white flex items-center justify-center gap-2 border border-white/10">
+          <span> App Store</span><span class="text-goldEt-300 text-[9px]">Coming Soon</span>
+        </div>
+        <div id="storeFocusAndroid" class="rounded-xl px-3 py-2 bg-[#0B0F0D] text-white flex items-center justify-center gap-2 border border-white/10">
+          <span>▶ Google Play</span><span class="text-goldEt-300 text-[9px]">Coming Soon</span>
+        </div>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="elevated-surface rounded-2xl p-3 space-y-1">
+          <p class="font-bold flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emeraldEt-500"></span>Android (Chrome)</p>
+          <p class="text-muted">Tap the <strong>⋮</strong> menu → select <strong>"Add to Home screen"</strong> or <strong>"Install app"</strong>.</p>
+        </div>
+        <div class="elevated-surface rounded-2xl p-3 space-y-1">
+          <p class="font-bold flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-goldEt-500"></span>iPhone (Safari)</p>
+          <p class="text-muted">Tap the <strong>Share</strong> icon → scroll down and tap <strong>"Add to Home Screen"</strong>.</p>
+        </div>
+      </div>
+
+      <button id="closePwaModalOkBtn" type="button" class="w-full py-2.5 rounded-xl bg-emeraldEt-600 hover:bg-emeraldEt-700 text-white text-xs font-bold transition-colors">
+        Got it
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-emeraldEt-800 dark:bg-goldEt-400 text-white dark:text-emeraldEt-900 text-xs font-bold shadow-xl flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+    <span id="toastText">Saved</span>
+  </div>
+
+  <script>
+    /* =========================================================================
+       MARKET DATA — Verified Reference Snapshots (ESX, NBE T-Bills, Eurobond)
+       Sorted High → Low by default (numeric value normalized per instrument type)
+       ========================================================================= */
+    const MARKET_ITEMS = [
+      // ESX Stocks (Snapshot: Aug 19, 2026 via StockMarket.et)
+      {
+        id: 'mk-boax', type: 'stock', symbol: 'BOAX', name: 'Bank of Abyssinia',
+        sortValue: 1796.23, displayVal: '1,796.23 ETB', delta: '-0.11%', deltaDir: 'down',
+        snapshot: 'ESX · Aug 19, 2026', url: 'https://www.stockmarket.et/stock-market-data/'
+      },
+      {
+        id: 'mk-abay', type: 'stock', symbol: 'ABAY', name: 'Abay Bank',
+        sortValue: 1440.00, displayVal: '1,440.00 ETB', delta: '0.00%', deltaDir: 'flat',
+        snapshot: 'ESX · Aug 19, 2026', url: 'https://www.stockmarket.et/stock-market-data/'
+      },
+      {
+        id: 'mk-wgbx', type: 'stock', symbol: 'WGBX', name: 'Wegagen Bank',
+        sortValue: 1300.00, displayVal: '1,300.00 ETB', delta: '+5.39%', deltaDir: 'up',
+        snapshot: 'ESX · Aug 19, 2026', url: 'https://www.stockmarket.et/stock-market-data/wgbx/'
+      },
+      {
+        id: 'mk-tele', type: 'stock', symbol: 'TELE', name: 'Ethio Telecom',
+        sortValue: 459.68, displayVal: '459.68 ETB', delta: '+3.81%', deltaDir: 'up',
+        snapshot: 'ESX · Aug 19, 2026', url: 'https://www.stockmarket.et/stock-market-data/tele/'
+      },
+      // Bonds & Treasury Bills (NBE Auction #1018 Dec 9, 2026 + Eurobond Dec 23, 2026)
+      {
+        id: 'mk-tb91', type: 'bond', symbol: 'TB-91D', name: '91-Day T-Bill (WA Yield)',
+        sortValue: 11.865, displayVal: '11.87% yld', delta: 'Px 97.13', deltaDir: 'up',
+        snapshot: 'NBE #1018 · Dec 9, 2026', url: 'https://nbe.gov.et/treasury-bills/'
+      },
+      {
+        id: 'mk-tb28', type: 'bond', symbol: 'TB-28D', name: '28-Day T-Bill (WA Yield)',
+        sortValue: 9.894, displayVal: '9.89% yld', delta: 'Px 99.25', deltaDir: 'flat',
+        snapshot: 'NBE #1018 · Dec 9, 2026', url: 'https://nbe.gov.et/treasury-bills/'
+      },
+      {
+        id: 'mk-tb364', type: 'bond', symbol: 'TB-364D', name: '364-Day T-Bill (WA Yield)',
+        sortValue: 9.879, displayVal: '9.88% yld', delta: 'Px 91.03', deltaDir: 'flat',
+        snapshot: 'NBE #1018 · Dec 9, 2026', url: 'https://nbe.gov.et/treasury-bills/'
+      },
+      {
+        id: 'mk-tb182', type: 'bond', symbol: 'TB-182D', name: '182-Day T-Bill (WA Yield)',
+        sortValue: 6.231, displayVal: '6.23% yld', delta: 'Px 96.99', deltaDir: 'down',
+        snapshot: 'NBE #1018 · Dec 9, 2026', url: 'https://nbe.gov.et/treasury-bills/'
+      },
+      {
+        id: 'mk-euro', type: 'bond', symbol: 'ETH-2029', name: 'Eurobond New Notes ($897.5M)',
+        sortValue: 6.150, displayVal: '6.15% cpn', delta: '-12% haircut', deltaDir: 'flat',
+        snapshot: 'Completed · Dec 23, 2026', url: 'https://ethiopianbusinessreview.net/ethiopia-completes-1-billion-eurobond-exchange-issues-897-5-million-in-new-notes/'
+      }
+    ];
+
+    /* =========================================================================
+       REGIONS & SAFETY DATA (Grounded: Wikipedia 2025 + US State Dept / UK FCDO 2026)
+       ========================================================================= */
+    const ETHIOPIA_REGIONS = [
+      { id: 'Addis Ababa', aliases: ['addis ababa', 'addis abeba'], capital: 'Addis Ababa', pop: '6,287,000', area: '527', lat: 9.03, lon: 38.70,
+        safetyLevel: 'low', safetyLabel: 'Lower Risk (Urban Caution)',
+        safetyNote: 'US Embassy notes Addis Ababa is stable, though petty crime (pickpocketing, snatching) occurs; avoid walking alone after dark.' },
+      { id: 'Oromia', aliases: ['oromia', 'oromiya'], capital: 'Adama / Addis Ababa', pop: '44,597,000', area: '284,538', lat: 8.53, lon: 39.37,
+        safetyLevel: 'reconsider', safetyLabel: 'Reconsider / Zone-Specific',
+        safetyNote: 'UK FCDO & US State Dept warn against travel to specific zones (North/West/SW Shewa, Borena, Guji, Moyale border). Check exact routes.' },
+      { id: 'Amhara', aliases: ['amhara'], capital: 'Bahir Dar', pop: '32,936,000', area: '154,709', lat: 11.585, lon: 37.39,
+        safetyLevel: 'high', safetyLabel: 'Do Not Travel (Advisory)',
+        safetyNote: 'UK FCDO advises against all travel to the Amhara region due to ongoing security instability and unrest.' },
+      { id: 'Somali', aliases: ['somali'], capital: 'Jijiga', pop: '12,615,000', area: '279,525', lat: 9.33, lon: 42.83,
+        safetyLevel: 'high', safetyLabel: 'Border Zones: Do Not Travel',
+        safetyNote: 'High risk near Somalia & Kenya borders (100km strip), Liban, Afder, Shabele & Korahe zones. Jijiga–Wajale corridor differs per FCDO.' },
+      { id: 'Tigray', aliases: ['tigray'], capital: "Mek'ele", pop: '7,467,000', area: '50,079', lat: 13.55, lon: 39.50,
+        safetyLevel: 'high', safetyLabel: 'Do Not Travel (Advisory)',
+        safetyNote: 'US & UK advise against all travel to Tigray due to active conflict, unrest, and Eritrea border tensions. Flights may suspend at short notice.' },
+      { id: 'Central Ethiopia', aliases: ['central ethiopia', 'snnpr', 'southern nations'], capital: 'Hosaina', pop: '9,521,000', area: '15,099', lat: 7.32, lon: 37.78,
+        safetyLevel: 'high', safetyLabel: 'Do Not Travel (Advisory)',
+        safetyNote: 'US State Dept (Aug 2026) warns Do Not Travel to Central Ethiopia Region and Gurage zone due to unrest.' },
+      { id: 'South Ethiopia', aliases: ['south ethiopia', 'southern'], capital: 'Wolaita Sodo', pop: '7,842,000', area: '45,209', lat: 6.90, lon: 37.75,
+        safetyLevel: 'reconsider', safetyLabel: 'Zone-Specific Caution',
+        safetyNote: 'Do not travel to specific border areas with Kenya (within 10km) or flagged zones; verify local road conditions.' },
+      { id: 'Sidama', aliases: ['sidama'], capital: 'Hawassa', pop: '4,868,000', area: '12,000', lat: 7.03, lon: 38.47,
+        safetyLevel: 'caution', safetyLabel: 'Increased Caution',
+        safetyNote: 'Generally accessible via Hawassa corridor; exercise heightened awareness and check road updates from Addis Ababa.' },
+      { id: 'Afar', aliases: ['afar'], capital: 'Semera', pop: '2,525,000', area: '72,051', lat: 11.7928, lon: 41.0091,
+        safetyLevel: 'reconsider', safetyLabel: 'Essential Only / Borders Closed',
+        safetyNote: 'FCDO advises against travel within 20km of Eritrea and 50km of Tigray boundary; essential travel only for rest of Afar.' },
+      { id: 'South West Ethiopia', aliases: ['south west', 'swepr'], capital: 'Bonga', pop: '2,473,000', area: '39,400', lat: 7.28, lon: 36.23,
+        safetyLevel: 'reconsider', safetyLabel: 'Maji Zone: Do Not Travel',
+        safetyNote: 'US State Dept warns Do Not Travel to Maji zone and border strips within 10km of South Sudan/Kenya.' },
+      { id: 'Benishangul-Gumuz', aliases: ['benishangul', 'gumuz', 'benshangul'], capital: 'Asosa', pop: '1,096,000', area: '50,699', lat: 10.062, lon: 34.5473,
+        safetyLevel: 'high', safetyLabel: 'Do Not Travel (Advisory)',
+        safetyNote: 'US advisory warns Do Not Travel due to crime, kidnapping, and armed conflict; FCDO flags Metekel, Maokomo & Sudan border.' },
+      { id: 'Dire Dawa', aliases: ['dire dawa'], capital: 'Dire Dawa', pop: '600,000', area: '1,559', lat: 9.5833, lon: 41.8667,
+        safetyLevel: 'caution', safetyLabel: 'Increased Caution',
+        safetyNote: 'Major eastern rail/air hub. Exercise standard urban precautions. Police emergency: 620.' },
+      { id: 'Gambela', aliases: ['gambela', 'gambella'], capital: 'Gambela', pop: '496,000', area: '29,783', lat: 8.25, lon: 34.58,
+        safetyLevel: 'high', safetyLabel: 'Do Not Travel (Advisory)',
+        safetyNote: 'US & UK advise against all travel to Gambela Region due to ethnic conflict and security risks.' },
+      { id: 'Harari', aliases: ['harari', 'harar'], capital: 'Harar', pop: '312,000', area: '334', lat: 9.33, lon: 42.13,
+        safetyLevel: 'caution', safetyLabel: 'Increased Caution',
+        safetyNote: 'Historic walled city accessible via Dire Dawa; monitor regional transport updates and use daytime travel.' }
+    ];
+
+    /* =========================================================================
+       VISITOR & RESIDENT GUIDE DATA (100% Tool-Verified Places & Platforms)
+       ========================================================================= */
+    const GUIDE_CATEGORIES = [
+      'All',
+      'Restaurants',
+      'Guesthouses',
+      'Hotels',
+      'Shopping Centers',
+      'Banking',
+      'Rentals',
+      'Essentials'
+    ];
+
+    const GUIDE_AREAS = [
+      'All Areas',
+      'Bole',
+      'Kazanchis',
+      'Kirkos',
+      'Gurd Shola',
+      'Bishoftu',
+      'Addis Ababa',
+      'Nationwide'
+    ];
+
+    const GUIDE_ITEMS = [
+      // Restaurants
+      {
+        id: 'gd-2000', category: 'Restaurants', area: 'Bole', name: '2000 Habesha Cultural Restaurant',
+        badge: 'Cultural Dining', phone: '+251 91 283 8383',
+        desc: 'Namibia St, Bole Atlas. Classic Ethiopian dishes (Doro Wat, Kitfo, Tibs), coffee ceremony, and nightly live dance performances.',
+        url: 'https://2000habesha.net/', cta: 'Official Site'
+      },
+      {
+        id: 'gd-yod', category: 'Restaurants', area: 'Addis Ababa', name: 'Yod Abyssinia Traditional Restaurant',
+        badge: '4.4/5 Reviews', phone: null,
+        desc: '172 Ring Road. Well-known for fresh injera combo platters, tej (honey wine), coffee ceremony, and live traditional shows.',
+        url: 'https://us.trip.com/restaurant/ethiopia/addis-ababa/detail/yod-abyssinia-traditional-restaurant-42912879/', cta: 'View Listing'
+      },
+      // Guesthouses
+      {
+        id: 'gd-daylin', category: 'Guesthouses', area: 'Bole', name: 'Daylin Guest House',
+        badge: '9.8/10 Guest Rating', phone: null,
+        desc: 'Highly rated guesthouse close to Bole International Airport with friendly staff and breakfast options.',
+        url: 'https://www.expedia.com/Destinations-In-Ethiopia.d56-p4.Hotel-Destinations', cta: 'View Details'
+      },
+      {
+        id: 'gd-yom', category: 'Guesthouses', area: 'Addis Ababa', name: 'Yom Addis Guesthouse & Calm Corner',
+        badge: 'Bole / Yeka', phone: null,
+        desc: 'Quiet, mid-range guesthouse options favored by visiting diaspora and short-stay professionals.',
+        url: 'https://www.hotels.com/co10233052/hotels-in-ethiopia/', cta: 'Compare Stays'
+      },
+      // Hotels
+      {
+        id: 'gd-skylight', category: 'Hotels', area: 'Bole', name: 'Ethiopian Skylight Hotel',
+        badge: '5-Star • Airport', phone: '+251 11 681 8181',
+        desc: 'Airport Road, minutes from Bole International Airport (with In-Terminal option). Soundproof rooms and 24/7 front desk.',
+        url: 'https://www.expedia.com/Destinations-In-Ethiopia.d56-p4.Hotel-Destinations', cta: 'Book / Info'
+      },
+      {
+        id: 'gd-radisson', category: 'Hotels', area: 'Kazanchis', name: 'Radisson Blu Hotel, Addis Ababa',
+        badge: '4.5/5 • Business', phone: '+251 11 517 0400',
+        desc: 'Kazanchis Business District (212 rooms). Close to UNECA, dining, spa, and meeting venues.',
+        url: 'https://www.radissonhotels.com/en-us/hotels/radisson-blu-addis-ababa', cta: 'Official Site'
+      },
+      {
+        id: 'gd-jupiter', category: 'Hotels', area: 'Kazanchis', name: 'Jupiter International Hotel',
+        badge: 'Bole & Kazanchis', phone: '+251 11 661 6969',
+        desc: 'Two convenient branches: Tito St (Kazanchis) and Africa Avenue (Bole), open 24 hours.',
+        url: 'https://www.jupiterinternationalhotel.com/', cta: 'Official Site'
+      },
+      {
+        id: 'gd-hyatt', category: 'Hotels', area: 'Kirkos', name: 'Hyatt Regency & Sheraton Addis',
+        badge: '5-Star Luxury', phone: '+251 11 517 1234',
+        desc: 'Premier diplomatic-district hotels near Meskel Square and Taitu Street with pools, gyms, and conference halls.',
+        url: 'https://www.hotels.com/co10233052/hotels-in-ethiopia/', cta: 'Compare Luxury'
+      },
+      {
+        id: 'gd-kuriftu', category: 'Hotels', area: 'Bishoftu', name: 'Kuriftu Resort & Spa Bishoftu',
+        badge: 'Lakeside Escape', phone: '+251 91 109 1185',
+        desc: 'Popular weekend resort getaway outside Addis Ababa on the Bishoftu crater lakefront.',
+        url: 'https://www.expedia.com/Destinations-In-Ethiopia.d56-p4.Hotel-Destinations', cta: 'View Resort'
+      },
+      // Shopping Centers
+      {
+        id: 'gd-edna', category: 'Shopping Centers', area: 'Bole', name: 'Edna Mall',
+        badge: 'Cinema & Dining', phone: '+251 11 661 6874',
+        desc: 'Cameroon St, Bole. Popular urban hub with cinema, cafes, games, gym, and boutiques (7AM–11PM).',
+        url: 'https://wanderlog.com/list/geoCategory/141745/best-malls-in-addis-ababa', cta: 'Mall Guide'
+      },
+      {
+        id: 'gd-dembel', category: 'Shopping Centers', area: 'Bole', name: 'Dembel City Center',
+        badge: 'Africa Ave', phone: '+251 11 558 2828',
+        desc: '12-story landmark mall with 100+ stores, English bookstores, banks, and currency exchange desks.',
+        url: 'https://wanderlog.com/list/geoCategory/141745/best-malls-in-addis-ababa', cta: 'Mall Guide'
+      },
+      {
+        id: 'gd-century', category: 'Shopping Centers', area: 'Gurd Shola', name: 'Century Mall',
+        badge: 'Family & Grocery', phone: '+251 98 720 2020',
+        desc: 'Spacious Gurd Shola shopping center near residential apartments with food court, supermarket, and cinema.',
+        url: 'https://centuryaddismall.com/', cta: 'Official Site'
+      },
+      {
+        id: 'gd-mafi', category: 'Shopping Centers', area: 'Bole', name: 'Mafi City & Morning Star Mall',
+        badge: 'Cameroon St', phone: '+251 11 662 6811',
+        desc: 'Side-by-side Bole retail centers with 70+ shops, salons, local crafts, cafes, and banking access.',
+        url: 'https://wanderlog.com/list/geoCategory/141745/best-malls-in-addis-ababa', cta: 'Mall Guide'
+      },
+      // Banking & Mobile Money
+      {
+        id: 'gd-dashen', category: 'Banking', area: 'Nationwide', name: 'Dashen Bank & Major ATM Network',
+        badge: '500+ Branches', phone: '+251 91 157 5827',
+        desc: 'One of Ethiopia’s largest private banks with ATMs, POS terminals, and Mobile Plus banking. SWIFT: DASHETAA.',
+        url: 'https://dashenbanksc.com/', cta: 'Official Site'
+      },
+      {
+        id: 'gd-mpesa', category: 'Banking', area: 'Nationwide', name: 'M-PESA Ethiopia (Safaricom)',
+        badge: 'Dial *733#', phone: '733',
+        desc: 'Send money, pay bills/merchants, withdraw at ATMs/agents, and receive funds from abroad with a Safaricom SIM.',
+        url: 'https://m-pesa.safaricom.et/', cta: 'M-PESA Portal'
+      },
+      {
+        id: 'gd-fx', category: 'Banking', area: 'Nationwide', name: 'NBE Reference FX & Cashless Tips',
+        badge: '1 USD ≈ 161.68 ETB', phone: null,
+        desc: 'Use authorized banks or airport forex desks. Reference snapshot: 161.68 ETB/USD (Dec 23, 2026). Carry small ETB notes for taxis.',
+        url: 'https://nbe.gov.et/treasury-bills/', cta: 'NBE Site'
+      },
+      // House & Apartment Rentals
+      {
+        id: 'gd-jiji', category: 'Rentals', area: 'Addis Ababa', name: 'Jiji.com.et — Houses & Apartments',
+        badge: '5,800+ Listings', phone: null,
+        desc: 'Large local marketplace for furnished/unfurnished apartments & villas across Bole, Kirkos, Akaky Kaliti, and nationwide.',
+        url: 'https://jiji.com.et/houses-apartments-for-rent', cta: 'Browse Rentals'
+      },
+      {
+        id: 'gd-realethio', category: 'Rentals', area: 'Addis Ababa', name: 'Real Ethio — Property Portal',
+        badge: 'Villas & Short-Term', phone: null,
+        desc: 'Verified listings for houses, offices, and short-term rentals in Bole Atlas, Hayahulet, Gurd Shola, and Arat Kilo.',
+        url: 'https://realethio.com/property-type/house-for-rent/', cta: 'Browse Portal'
+      },
+      // Essentials for Visitors & Residents
+      {
+        id: 'gd-evisa', category: 'Essentials', area: 'Nationwide', name: 'Official Ethiopian e-Visa Portal',
+        badge: 'Official Gov Site', phone: null,
+        desc: 'Apply ONLY at evisa.gov.et (passport must have 6+ months validity). MFA warns against third-party lookalike sites.',
+        url: 'https://www.evisa.gov.et/', cta: 'Apply Online'
+      },
+      {
+        id: 'gd-safaricom', category: 'Essentials', area: 'Nationwide', name: 'Safaricom Ethiopia (SIM & 4G)',
+        badge: 'Mobile Data', phone: '747',
+        desc: 'Register a 4G SIM card and mobile data packages nationwide. Pairs directly with M-PESA mobile payments.',
+        url: 'https://www.safaricom.et/', cta: 'Visit Site'
+      },
+      {
+        id: 'gd-ethiotel', category: 'Essentials', area: 'Nationwide', name: 'Ethio telecom & Aviation Hub',
+        badge: 'Telecom & Travel', phone: null,
+        desc: 'National telecom carrier (Telebirr ecosystem) and Ethiopian Airlines official updates for flights & Bishoftu expansion.',
+        url: 'https://corporate.ethiopianairlines.com/media/Press-Release-new', cta: 'Airline Info'
+      }
+    ];
+
+    /* =========================================================================
+       EXISTING NEWS FEED & PORTALS (100% preserved)
+       ========================================================================= */
+    const CATEGORIES = ['All', 'Top Stories', 'Inside Ethiopia', 'Global & Diaspora', 'Tech & Business', 'Culture & Sports', 'Regions'];
+
+    const SEED_STORIES = [
+      { id: 'st-01', title: "PM Abiy Ahmed Spotlights Afar's Untapped Wealth, Ancient Heritage, and Regional Integration", source: 'Ethiopian News Agency (ENA)', date: 'Dec 23, 2026', category: 'Top Stories', region: 'Afar', summary: 'Highlighting Afar as the cradle of humanity, the Prime Minister emphasized the region’s untapped economic resources and strategic role in East African integration.', url: 'https://www.ena.et/web/eng/w/eng_10132762', breaking: true },
+      { id: 'st-02', title: "US Companies Enter Bidding Race to Build Africa's Largest Airport in Bishoftu ($12.5B)", source: 'Businessfront', date: 'Dec 23, 2026', category: 'Tech & Business', region: 'Oromia', summary: 'American contractors backed by US Commerce Department discussions are competing for packages on Ethiopia’s landmark $12.5 billion Bishoftu International Airport.', url: 'https://businessfront.com/finance/news/us-companies-africas-largest-airport-ethiopia-12-billion/', breaking: true },
+      { id: 'st-03', title: 'Ethiopia Seeks $22.5bn Compensation From Egypt Over Nile Projects', source: 'Al Jazeera', date: 'Dec 22, 2026', category: 'Global & Diaspora', region: 'Addis Ababa', summary: 'Addis Ababa is demanding more than $22.5 billion from Cairo, accusing Egypt of obstructing over 23 water development projects.', url: 'https://www.aljazeera.com/where/ethiopia/', breaking: true },
+      { id: 'st-04', title: 'IMF Agrees to Unlock $599 Million in New Funding for Ethiopia', source: 'Reuters (via TradingView)', date: 'Dec 21, 2026', category: 'Tech & Business', region: 'Addis Ababa', summary: 'The International Monetary Fund reached agreement to unlock $599 million in new financing supporting Ethiopia’s ongoing macroeconomic reform program.', url: 'https://www.tradingview.com/news/reuters.com,2026:newsml_L1N47W0F9:0-imf-agrees-to-unlock-599-million-in-new-funding-for-ethiopia/', breaking: true },
+      { id: 'st-05', title: 'OFC Condemns Constitutional Overhaul as "Dismemberment," Demands Halt', source: 'Addis Standard', date: 'Dec 21, 2026', category: 'Inside Ethiopia', region: 'Oromia', summary: 'The Oromo Federalist Congress issued a December 20 statement rejecting the constitutional amendment process and calling for a halt and national referendum.', url: 'https://addisstandard.com/reject-this-unlawful-amendment-ofc-calls-constitutional-overhaul-demands-halt-to-implementation/' },
+      { id: 'st-06', title: 'Constitutional Amendment Cements Stability, Counters Historical Grievances', source: 'Ethiopian News Agency (ENA)', date: 'Dec 19, 2026', category: 'Inside Ethiopia', region: 'Addis Ababa', summary: 'State media reports that Ethiopia’s newly ratified constitutional amendment is anchored in strengthening state stability and addressing long-standing national issues.', url: 'https://www.ena.et/web/eng/w/eng_10113787' },
+      { id: 'st-07', title: '3,200 Former Combatants Complete Rehabilitation Training in Tigray', source: 'Fana Media Corporation', date: 'Dec 19, 2026', category: 'Regions', region: 'Tigray', summary: 'A second round of 3,200 former combatants in the Tigray Regional State completed rehabilitation training and rejoined local communities.', url: 'https://www.fanamc.com/english/category/localnews/' },
+      { id: 'st-08', title: 'Oromia Must Revise Its Constitution Without Surrendering Self-Rule', source: 'Ethiopia Insight', date: 'Dec 22, 2026', category: 'Inside Ethiopia', region: 'Oromia', summary: 'Analysis examining how Ethiopia’s federal constitutional overhaul puts regional charters at odds with updated baselines on sovereignty, land, and revenue.', url: 'https://www.ethiopia-insight.com/' },
+      { id: 'st-09', title: 'Policy Monitor: Insurance Overhaul, FTZ Tax Exemptions & Amhara Rural Land Law', source: 'Shega Media', date: 'Dec 20, 2026', category: 'Tech & Business', region: 'Amhara', summary: 'Comprehensive regulatory briefing covering central bank insurance directives, Free Trade Zone tax exemptions, Criminal Procedure reform, and Amhara Proclamation 310/2026.', url: 'https://shega.co/api/policy-monitor/april-policy-monitor/pdf' },
+      { id: 'st-10', title: 'Sidama Residents Say Constitutional Amendments Reflect Public Aspirations', source: 'Fana Media Corporation', date: 'Dec 19, 2026', category: 'Regions', region: 'Sidama', summary: 'Local voices in Sidama Regional State described the recent constitutional revisions as a step toward strengthened national unity.', url: 'https://www.fanamc.com/english/category/localnews/' },
+      { id: 'st-11', title: 'Ethiopian Airlines Wins APEX 2027 Five-Star Global Airline Award', source: 'Ethiopian Airlines', date: 'Nov 20, 2026', category: 'Tech & Business', region: 'Addis Ababa', summary: 'Africa’s largest aviation group earned both the APEX 2027 Five-Star Global Airline honor and Best Overall Airline in Africa at the Singapore Expo.', url: 'https://corporate.ethiopianairlines.com/media/Press-Release-new' },
+      { id: 'st-12', title: 'Ethiopia’s PM Abiy Ahmed to Become President Under Constitutional Overhaul', source: 'BBC Focus on Africa', date: 'Dec 7, 2026', category: 'Global & Diaspora', region: 'Addis Ababa', summary: 'Coverage of Ethiopia’s planned transition to a presidential system in 2027, replacing the current parliamentary republic structure.', url: 'https://wspartners.bbc.com/episode/w3ct8n3p' },
+      { id: 'st-13', title: 'Renewed Killings Expose Gambella’s Deepening Security Crisis', source: 'Addis Standard', date: 'Dec 21, 2026', category: 'Regions', region: 'Gambela', summary: 'In-depth reporting on rising civilian safety concerns and renewed violence in Ethiopia’s western Gambela region.', url: 'https://addisstandard.com/' },
+      { id: 'st-14', title: 'How the Fighting in Ethiopia Spread Beyond Tigray, in Maps and Charts', source: 'Al Jazeera', date: 'Oct 2, 2026', category: 'Top Stories', region: 'Tigray', summary: 'Visual explainer mapping shifting alliances, territorial disputes, and impacts extending across Tigray, neighboring Amhara, and the Afar corridor.', url: 'https://www.aljazeera.com/news/2026/10/2/how-the-fighting-in-ethiopia-spread-beyond-tigray-in-maps-and-charts' },
+      { id: 'st-15', title: 'Ethiopia Moyale Clashes Disrupt Livelihoods as Oromia–Somali Dispute Deepens', source: 'Al Jazeera', date: 'Nov 17, 2026', category: 'Regions', region: 'Somali', summary: 'Ongoing unresolved border tensions around Moyale have sparked renewed displacement and disrupted cross-border livelihoods.', url: 'https://www.aljazeera.com/where/ethiopia/' },
+      { id: 'st-16', title: 'Ethiopian Cultural and Sports League of Canada Launched in Toronto', source: 'Borkena', date: 'May 18, 2026', category: 'Culture & Sports', region: 'Addis Ababa', summary: 'Community organizers in Toronto launched a new cultural and sports league connecting Ethiopian diaspora youth and families.', url: 'https://borkena.com/ethiopian-cultural-and-sports-league-of-canada-launched-in-toronto/' },
+      { id: 'st-17', title: 'Ethiopia Football: 2027 AFCON Qualifier Results & Walias Coverage', source: 'Ethiopian Monitor', date: 'Nov 2026', category: 'Culture & Sports', region: 'Addis Ababa', summary: 'Ethiopia split Group J matches with Mozambique (1-0 win, 0-1 loss) in November 2026 after facing Sudan and Senegal in AFCON 2027 qualifying.', url: 'https://ethiopianmonitor.com/tag/2026-world-cup-qualifiers/' },
+      { id: 'st-18', title: 'What the Next Five Years Could Hold for Digital Finance in Ethiopia (2026–2030)', source: 'Shega Digital Finance', date: 'Jan 27, 2026', category: 'Tech & Business', region: 'Addis Ababa', summary: 'An analysis of Ethiopia’s second National Digital Payments Strategy and what it signals for fintech, interoperability, and mobile money.', url: 'https://digitalfinance.shega.co/insights/articles/what-the-next-five-years-could-hold-for-digital-finance-in-ethiopia' },
+      { id: 'st-19', title: 'PM Abiy & African Leaders Visit Bahir Dar Stadium on Tana Forum Sidelines', source: 'Fana Media Corporation', date: 'Oct 24, 2026', category: 'Culture & Sports', region: 'Amhara', summary: 'Delegates attending the Tana Forum toured Bahir Dar Stadium alongside Ethiopia’s leadership in the Amhara regional capital.', url: 'https://www.fanamc.com/english/category/localnews/page/150/' },
+      { id: 'st-20', title: 'BBC News አማርኛ: Daily Video Bulletins & Analysis', source: 'BBC News Amharic', date: 'Dec 23, 2026', category: 'Global & Diaspora', region: 'Addis Ababa', summary: 'Video explainers, interviews, and breaking reports in Amharic covering Ethiopian politics, regional diplomacy, sports, and society.', url: 'https://www.youtube.com/@BBCNewsAmharic/videos' },
+      { id: 'st-21', title: 'Ethiopia & US Agree to Comprehensive Strategic Defense Cooperation', source: 'Ethiopian News Agency (ENA)', date: 'Aug 21, 2026', category: 'Global & Diaspora', region: 'Addis Ababa', summary: 'Addis Ababa and Washington formalized plans to expand bilateral defense and security collaboration across the Horn of Africa.', url: 'https://www.ena.et/web/eng/w/eng_9430454' },
+      { id: 'st-22', title: 'Independent Weekly Reporting on Dire Dawa, Harari & Eastern Corridor', source: 'The Reporter Ethiopia', date: 'Updated Weekly', category: 'Regions', region: 'Dire Dawa', summary: 'Follow trade, logistics, and public policy coverage connecting Addis Ababa with Dire Dawa, Harari, and eastern Ethiopia.', url: 'https://www.thereporterethiopia.com/' }
+    ];
+
+    const PORTAL_SOURCES = [
+      { name: 'Addis Standard', type: 'Independent', desc: 'In-depth news, analysis, and regional reporting across Ethiopia.', url: 'https://addisstandard.com/' },
+      { name: 'Ethiopian News Agency (ENA)', type: 'State & Official', desc: 'Ethiopia’s official state news agency covering national policy & diplomacy.', url: 'https://www.ena.et/web/eng/w/eng_10132762' },
+      { name: 'Fana Media Corporation', type: 'State & Official', desc: 'Major broadcaster with English & local national news updates.', url: 'https://www.fanamc.com/english/category/localnews/' },
+      { name: 'The Reporter Ethiopia', type: 'Independent', desc: 'Weekly English & Amharic newspaper focused on politics, business & society.', url: 'https://www.thereporterethiopia.com/' },
+      { name: 'Al Jazeera — Ethiopia', type: 'Global & Diaspora', desc: 'International coverage, visual explainers, and Horn of Africa dispatches.', url: 'https://www.aljazeera.com/where/ethiopia/' },
+      { name: 'BBC News Amharic (YouTube)', type: 'Global & Diaspora', desc: 'Daily Amharic video reports, investigations, and political analysis.', url: 'https://www.youtube.com/@BBCNewsAmharic/videos' },
+      { name: 'Ethiopia Insight', type: 'Independent', desc: 'Independent publication focused on federalism, governance, and commentary.', url: 'https://www.ethiopia-insight.com/' },
+      { name: 'Shega Insights', type: 'Business & Tech', desc: 'Market intelligence, fintech, startups, and economic policy in Ethiopia.', url: 'https://insights.shega.co/' },
+      { name: 'StockMarket.et (ESX Data)', type: 'Business & Tech', desc: 'Ethiopian Securities Exchange share price snapshots and company filings.', url: 'https://www.stockmarket.et/stock-market-data/' },
+      { name: 'National Bank of Ethiopia (T-Bills)', type: 'State & Official', desc: 'Official Treasury bill auction yields and macroeconomic bulletins.', url: 'https://nbe.gov.et/treasury-bills/' },
+      { name: 'Ethiopian Airlines Press', type: 'Business & Tech', desc: 'Official route launches, fleet orders, and Bishoftu airport updates.', url: 'https://corporate.ethiopianairlines.com/media/Press-Release-new' },
+      { name: 'Borkena', type: 'Global & Diaspora', desc: 'Ethiopian news & diaspora community updates across North America and Europe.', url: 'https://borkena.com/ethiopian-cultural-and-sports-league-of-canada-launched-in-toronto/' }
+    ];
+
+    /* =========================================================================
+       STATE & PERSISTENCE (sandbox-safe try/catch around localStorage)
+       ========================================================================= */
+    const STORAGE_KEYS = {
+      bookmarks: 'brookit_bookmarks_v1',
+      userPosts: 'brookit_user_posts_v1',
+      theme: 'brookit_theme_v1'
+    };
+
+    function safeGetJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeSetJSON(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+
+    const state = {
+      view: 'feed',
+      category: 'All',
+      region: null,
+      search: '',
+      sourceType: 'All',
+      marketTab: 'all',
+      marketDesc: true,
+      safetyLayer: false,
+      guideCategory: 'All',
+      guideArea: 'All Areas',
+      guideSearch: '',
+      fxSearch: '',
+      fxRegion: 'All',
+      fxDesc: true,
+      fxToEtb: true,
+      bookmarks: safeGetJSON(STORAGE_KEYS.bookmarks, []),
+      userPosts: safeGetJSON(STORAGE_KEYS.userPosts, []),
+      mapLoaded: false
+    };
+
+    function getAllStories() {
+      return [...state.userPosts, ...SEED_STORIES];
+    }
+
+    /* =========================================================================
+       HELPERS
+       ========================================================================= */
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const txt = document.getElementById('toastText');
+      if (!el || !txt) return;
+      txt.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function countStoriesForRegion(regionId) {
+      if (!regionId) return getAllStories().length;
+      return getAllStories().filter(s => s.region === regionId).length;
+    }
+
+    function getRegionMeta(regionId) {
+      return ETHIOPIA_REGIONS.find(r => r.id === regionId) || null;
+    }
+
+    function matchRegionByName(name) {
+      if (!name) return null;
+      const lower = String(name).toLowerCase();
+      for (const r of ETHIOPIA_REGIONS) {
+        if (r.aliases.some(a => lower.includes(a))) return r.id;
+      }
+      return null;
+    }
+
+    /* =========================================================================
+       TOP MARKET BAR (High-to-Low / Low-to-High + Instrument Tabs)
+       ========================================================================= */
+    function renderMarketBar() {
+      document.querySelectorAll('.market-tab-btn').forEach(btn => {
+        const active = btn.dataset.marketTab === state.marketTab;
+        btn.classList.toggle('bg-goldEt-400', active);
+        btn.classList.toggle('text-emeraldEt-900', active);
+        btn.classList.toggle('text-white/80', !active);
+      });
+
+      const sortLabel = document.getElementById('marketSortLabel');
+      if (sortLabel) {
+        sortLabel.textContent = state.marketDesc ? 'High → Low' : 'Low → High';
+      }
+
+      const items = MARKET_ITEMS
+        .filter(m => state.marketTab === 'all' || m.type === state.marketTab)
+        .sort((a, b) => state.marketDesc ? b.sortValue - a.sortValue : a.sortValue - b.sortValue);
+
+      const strip = document.getElementById('marketStrip');
+      strip.innerHTML = items.map(m => {
+        const deltaColor = m.deltaDir === 'up' ? 'text-emerald-300' : m.deltaDir === 'down' ? 'text-red-300' : 'text-goldEt-300';
+        const tagBg = m.type === 'stock' ? 'bg-emeraldEt-600/70 text-emerald-100' : 'bg-goldEt-500/25 text-goldEt-300';
+        return `
+          <a href="${escapeHTML(m.url)}" target="_blank" rel="noopener noreferrer"
+            class="shrink-0 rounded-xl bg-white/8 hover:bg-white/14 border border-white/10 px-3 py-1.5 flex items-center gap-2.5 transition-colors">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-extrabold text-[11px] tracking-tight">${escapeHTML(m.symbol)}</span>
+                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${tagBg}">${m.type === 'stock' ? 'ESX' : 'Bond'}</span>
+              </div>
+              <p class="text-[9px] text-white/60 whitespace-nowrap">${escapeHTML(m.name)} · ${escapeHTML(m.snapshot)}</p>
+            </div>
+            <div class="text-right leading-tight">
+              <p class="font-extrabold text-[11px] text-goldEt-300 whitespace-nowrap">${escapeHTML(m.displayVal)}</p>
+              <p class="text-[9px] font-semibold ${deltaColor} whitespace-nowrap">${escapeHTML(m.delta)}</p>
+            </div>
+          </a>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+       THEME TOGGLE
+       ========================================================================= */
+    function applyTheme(mode) {
+      const root = document.documentElement;
+      if (mode === 'dark') {
+        root.classList.add('dark');
+        root.classList.remove('light');
+      } else {
+        root.classList.remove('dark');
+        root.classList.add('light');
+      }
+      safeSetJSON(STORAGE_KEYS.theme, mode);
+    }
+    applyTheme(safeGetJSON(STORAGE_KEYS.theme, 'light'));
+
+    /* =========================================================================
+       NAVIGATION
+       ========================================================================= */
+    function setView(viewName) {
+      state.view = viewName;
+      document.querySelectorAll('.app-view').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) {
+        target.classList.remove('hidden');
+        target.classList.remove('view-enter');
+        void target.offsetWidth;
+        target.classList.add('view-enter');
+      }
+
+      document.querySelectorAll('.nav-desktop-btn').forEach(btn => {
+        const active = btn.dataset.nav === viewName;
+        btn.classList.toggle('bg-emeraldEt-600', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-muted', !active);
+      });
+
+      document.querySelectorAll('.nav-mobile-btn').forEach(btn => {
+        const active = btn.dataset.nav === viewName;
+        btn.classList.toggle('text-emeraldEt-600', active);
+        btn.classList.toggle('dark:text-goldEt-400', active);
+        btn.classList.toggle('text-muted', !active);
+      });
+
+      if (viewName === 'map' && !state.mapLoaded) initEthiopiaMap();
+      if (viewName === 'map') {
+        updateRegionPanel();
+        renderMapStories();
+      }
+      if (viewName === 'guide') renderGuide();
+      if (viewName === 'fx') renderFxView();
+      if (viewName === 'saved') renderSaved();
+      if (viewName === 'post') renderUserPosts();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      refreshIcons();
+    }
+
+    /* =========================================================================
+       TICKER
+       ========================================================================= */
+    function renderTicker() {
+      const track = document.getElementById('marqueeTrack');
+      const items = SEED_STORIES.filter(s => s.breaking).concat(SEED_STORIES.slice(4, 7));
+      const html = items.map(s => `
+        <a href="${escapeHTML(s.url)}" target="_blank" rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 px-4 whitespace-nowrap hover:text-goldEt-300 transition-colors">
+          <span class="text-goldEt-400 font-bold">•</span>
+          <span class="font-semibold">${escapeHTML(s.source)}:</span>
+          <span>${escapeHTML(s.title)}</span>
+        </a>
+      `).join('');
+      track.innerHTML = html + html;
+    }
+
+    /* =========================================================================
+       STORY CARD RENDERER & FEED
+       ========================================================================= */
+    function buildStoryCard(story, options = {}) {
+      const isSaved = state.bookmarks.includes(story.id);
+      const isUser = Boolean(story.isUserPost);
+      const catColor = {
+        'Top Stories': 'bg-crimsonEt-600/10 text-crimsonEt-600 dark:text-red-300',
+        'Inside Ethiopia': 'bg-emeraldEt-600/12 text-emeraldEt-700 dark:text-emerald-300',
+        'Global & Diaspora': 'bg-blue-600/10 text-blue-700 dark:text-blue-300',
+        'Tech & Business': 'bg-goldEt-500/15 text-goldEt-600 dark:text-goldEt-300',
+        'Culture & Sports': 'bg-purple-600/10 text-purple-700 dark:text-purple-300',
+        'Regions': 'bg-teal-600/10 text-teal-700 dark:text-teal-300'
+      }[story.category] || 'elevated-surface text-muted';
+
+      return `
+        <article class="card-surface rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-emeraldEt-500/40 dark:hover:border-goldEt-400/40 transition-all shadow-xs">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${catColor}">${escapeHTML(story.category)}</span>
+                <button type="button" data-filter-region="${escapeHTML(story.region)}"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold elevated-surface text-muted hover:text-emeraldEt-700 dark:hover:text-goldEt-400 transition-colors">
+                  ${escapeHTML(story.region)}
+                </button>
+                ${isUser ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-goldEt-400 text-emeraldEt-900">Community Tip</span>` : ''}
+              </div>
+              <button type="button" data-bookmark="${escapeHTML(story.id)}" aria-label="${isSaved ? 'Remove bookmark' : 'Bookmark story'}"
+                class="w-8 h-8 rounded-lg elevated-surface flex items-center justify-center shrink-0 hover:ring-2 hover:ring-goldEt-400/50 transition-all">
+                <i data-lucide="bookmark" class="w-4 h-4 ${isSaved ? 'fill-goldEt-400 text-goldEt-500' : 'text-muted'}"></i>
+              </button>
+            </div>
+            <h3 class="font-bold text-sm leading-snug tracking-tight">
+              <a href="${escapeHTML(story.url)}" target="_blank" rel="noopener noreferrer" class="hover:text-emeraldEt-600 dark:hover:text-goldEt-400 transition-colors">
+                ${escapeHTML(story.title)}
+              </a>
+            </h3>
+            <p class="text-xs text-muted leading-relaxed">${escapeHTML(story.summary)}</p>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px]">
+            <div class="min-w-0 truncate">
+              <span class="font-semibold">${escapeHTML(story.source)}</span>
+              <span class="text-muted"> • ${escapeHTML(story.date)}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${isUser && options.showDelete ? `<button type="button" data-delete-post="${escapeHTML(story.id)}" class="text-crimsonEt-600 hover:underline font-semibold">Delete</button>` : ''}
+              <a href="${escapeHTML(story.url)}" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 font-bold text-emeraldEt-600 dark:text-goldEt-400 hover:underline">
+                <span>Open</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderCategoryChips() {
+      const container = document.getElementById('categoryChips');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const active = state.category === cat;
+        return `
+          <button type="button" data-cat="${escapeHTML(cat)}"
+            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              active ? 'bg-emeraldEt-600 text-white shadow-xs ring-1 ring-goldEt-400/50' : 'card-surface text-muted hover:text-[var(--text-primary)]'
+            }">${escapeHTML(cat)}</button>
+        `;
+      }).join('');
+    }
+
+    function getFilteredStories() {
+      const q = state.search.trim().toLowerCase();
+      return getAllStories().filter(s => {
+        const catMatch = state.category === 'All' || s.category === state.category;
+        const regMatch = !state.region || s.region === state.region;
+        const searchMatch = !q || (
+          s.title.toLowerCase().includes(q) ||
+          s.summary.toLowerCase().includes(q) ||
+          s.source.toLowerCase().includes(q) ||
+          s.region.toLowerCase().includes(q) ||
+          s.category.toLowerCase().includes(q)
+        );
+        return catMatch && regMatch && searchMatch;
+      });
+    }
+
+    function renderFeed() {
+      renderCategoryChips();
+      const filtered = getFilteredStories();
+      const grid = document.getElementById('newsGrid');
+      const empty = document.getElementById('feedEmpty');
+      document.getElementById('feedCount').textContent = String(filtered.length);
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !state.search);
+
+      const hasFilters = state.category !== 'All' || Boolean(state.region) || Boolean(state.search.trim());
+      document.getElementById('resetAllFiltersBtn').classList.toggle('hidden', !hasFilters);
+
+      const regionPill = document.getElementById('activeRegionPill');
+      if (state.region) {
+        regionPill.classList.remove('hidden');
+        document.getElementById('activeRegionPillLabel').textContent = state.region;
+      } else {
+        regionPill.classList.add('hidden');
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        grid.innerHTML = filtered.map(s => buildStoryCard(s, { showDelete: true })).join('');
+      }
+      refreshIcons();
+    }
+
+    /* =========================================================================
+       UNIFIED VISITOR & RESIDENT GUIDE
+       ========================================================================= */
+    function populateGuideAreas() {
+      const sel = document.getElementById('guideAreaSelect');
+      sel.innerHTML = GUIDE_AREAS.map(a => `<option value="${escapeHTML(a)}">${escapeHTML(a)}</option>`).join('');
+    }
+
+    function renderGuide() {
+      const chips = document.getElementById('guideCategoryChips');
+      chips.innerHTML = GUIDE_CATEGORIES.map(c => {
+        const active = state.guideCategory === c;
+        return `
+          <button type="button" data-guide-cat="${escapeHTML(c)}"
+            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              active ? 'bg-emeraldEt-600 text-white shadow-xs ring-1 ring-goldEt-400/50' : 'card-surface text-muted hover:text-[var(--text-primary)]'
+            }">${escapeHTML(c)}</button>
+        `;
+      }).join('');
+
+      const q = state.guideSearch.trim().toLowerCase();
+      const list = GUIDE_ITEMS.filter(item => {
+        const catOk = state.guideCategory === 'All' || item.category === state.guideCategory;
+        const areaOk = state.guideArea === 'All Areas' || item.area === state.guideArea || item.area === 'Nationwide';
+        const qOk = !q || (
+          item.name.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.area.toLowerCase().includes(q) ||
+          item.badge.toLowerCase().includes(q)
+        );
+        return catOk && areaOk && qOk;
+      });
+
+      document.getElementById('guideCount').textContent = String(list.length);
+      const dirty = state.guideCategory !== 'All' || state.guideArea !== 'All Areas' || Boolean(q);
+      document.getElementById('guideResetBtn').classList.toggle('hidden', !dirty);
+
+      const grid = document.getElementById('guideGrid');
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="sm:col-span-2 lg:col-span-3 card-surface rounded-2xl p-6 text-center space-y-2">
+            <p class="font-bold text-sm">No matching places or services</p>
+            <p class="text-xs text-muted">Try resetting the guide filters or searching another keyword.</p>
+          </div>`;
+      } else {
+        grid.innerHTML = list.map(item => `
+          <article class="card-surface rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-emeraldEt-500/40 dark:hover:border-goldEt-400/40 transition-all">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emeraldEt-600/12 text-emeraldEt-700 dark:text-goldEt-400">${escapeHTML(item.category)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold elevated-surface text-muted">${escapeHTML(item.area)}</span>
+              </div>
+              <h3 class="font-bold text-sm leading-snug">${escapeHTML(item.name)}</h3>
+              <p class="text-[11px] font-semibold text-goldEt-600 dark:text-goldEt-300">${escapeHTML(item.badge)}</p>
+              <p class="text-xs text-muted leading-relaxed">${escapeHTML(item.desc)}</p>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px]">
+              ${item.phone
+                ? `<a href="tel:${escapeHTML(item.phone.replace(/\s+/g, ''))}" class="inline-flex items-center gap-1 font-semibold text-muted hover:text-emeraldEt-600 dark:hover:text-goldEt-400"><i data-lucide="phone" class="w-3 h-3"></i><span>${escapeHTML(item.phone)}</span></a>`
+                : `<span class="text-muted">Verified Portal</span>`
+              }
+              <a href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 font-bold text-emeraldEt-600 dark:text-goldEt-400 hover:underline shrink-0">
+                <span>${escapeHTML(item.cta)}</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+          </article>
+        `).join('');
+      }
+      refreshIcons();
+    }
+
+    /* =========================================================================
+       BOOKMARKS, SOURCES, POST FORM
+       ========================================================================= */
+    function updateSavedBadges() {
+      const n = state.bookmarks.length;
+      ['savedBadgeDesktop', 'savedBadgeMobile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = String(n);
+        el.classList.toggle('hidden', n === 0);
+      });
+    }
+
+    function toggleBookmark(storyId) {
+      const idx = state.bookmarks.indexOf(storyId);
+      if (idx >= 0) {
+        state.bookmarks.splice(idx, 1);
+        showToast('Removed from saved');
+      } else {
+        state.bookmarks.unshift(storyId);
+        showToast('Story saved locally');
+      }
+      safeSetJSON(STORAGE_KEYS.bookmarks, state.bookmarks);
+      updateSavedBadges();
+      renderFeed();
+      if (state.view === 'saved') renderSaved();
+      if (state.view === 'map') renderMapStories();
+    }
+
+    function renderSaved() {
+      const all = getAllStories();
+      const savedStories = state.bookmarks.map(id => all.find(s => s.id === id)).filter(Boolean);
+      const grid = document.getElementById('savedGrid');
+      const empty = document.getElementById('savedEmpty');
+      document.getElementById('clearSavedBtn').classList.toggle('hidden', savedStories.length === 0);
+      if (savedStories.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        grid.innerHTML = savedStories.map(s => buildStoryCard(s, { showDelete: true })).join('');
+      }
+      refreshIcons();
+    }
+
+    const SOURCE_TYPES = ['All', 'Independent', 'State & Official', 'Business & Tech', 'Global & Diaspora'];
+    function renderSources() {
+      document.getElementById('sourceFilterChips').innerHTML = SOURCE_TYPES.map(t => {
+        const active = state.sourceType === t;
+        return `<button type="button" data-source-type="${escapeHTML(t)}" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${active ? 'bg-emeraldEt-600 text-white' : 'card-surface text-muted hover:text-[var(--text-primary)]'}">${escapeHTML(t)}</button>`;
+      }).join('');
+
+      const list = PORTAL_SOURCES.filter(p => state.sourceType === 'All' || p.type === state.sourceType);
+      document.getElementById('sourcesGrid').innerHTML = list.map(p => `
+        <a href="${escapeHTML(p.url)}" target="_blank" rel="noopener noreferrer"
+          class="card-surface rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-emeraldEt-500/50 dark:hover:border-goldEt-400/50 transition-all group">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold elevated-surface text-emeraldEt-700 dark:text-goldEt-400">${escapeHTML(p.type)}</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5 text-muted group-hover:text-emeraldEt-600 dark:group-hover:text-goldEt-400 transition-colors"></i>
+            </div>
+            <h3 class="font-bold text-sm group-hover:text-emeraldEt-600 dark:group-hover:text-goldEt-400 transition-colors">${escapeHTML(p.name)}</h3>
+            <p class="text-xs text-muted leading-relaxed">${escapeHTML(p.desc)}</p>
+          </div>
+          <span class="text-[11px] font-semibold text-emeraldEt-600 dark:text-goldEt-400">Open portal →</span>
+        </a>
+      `).join('');
+      refreshIcons();
+    }
+
+    /* =========================================================================
+       INTERACTIVE ETHIOPIA MAP + SAFETY LAYER OVERLAY
+       ========================================================================= */
+    let activeMapSvg = null;
+
+    function toggleSafetyLayer() {
+      state.safetyLayer = !state.safetyLayer;
+      document.getElementById('toggleSafetyLayerLabel').textContent = state.safetyLayer ? 'Hide Safety Layer' : 'Show Safety Layer';
+      document.getElementById('safetyDisclaimerBanner').classList.toggle('hidden', !state.safetyLayer);
+      document.getElementById('mapLegendStandard').classList.toggle('hidden', state.safetyLayer);
+      document.getElementById('mapLegendSafety').classList.toggle('hidden', !state.safetyLayer);
+      highlightMapRegion();
+      renderRegionChips();
+      updateRegionPanel();
+      showToast(state.safetyLayer ? 'Safety advisory layer enabled' : 'Safety layer hidden');
+    }
+
+    function selectRegion(regionId) {
+      state.region = state.region === regionId ? null : regionId;
+      highlightMapRegion();
+      updateRegionPanel();
+      renderRegionChips();
+      renderMapStories();
+      renderFeed();
+    }
+
+    function highlightMapRegion() {
+      if (!activeMapSvg) return;
+      activeMapSvg.selectAll('.eth-region-path')
+        .attr('class', d => {
+          const matchedId = matchRegionByName(d?.properties?.shapeName || d?.properties?.NAME_1 || d?.properties?.name || '');
+          const meta = getRegionMeta(matchedId);
+          const classes = ['eth-region-path'];
+          if (state.region && matchedId === state.region) classes.push('active');
+          if (state.safetyLayer && meta) classes.push(`safety-${meta.safetyLevel}`);
+          return classes.join(' ');
+        });
+      activeMapSvg.selectAll('.map-pin')
+        .classed('active', d => Boolean(state.region && d.id === state.region));
+    }
+
+    function updateRegionPanel() {
+      const title = document.getElementById('regionInfoTitle');
+      const capital = document.getElementById('regionInfoCapital');
+      const pop = document.getElementById('regionInfoPop');
+      const area = document.getElementById('regionInfoArea');
+      const badge = document.getElementById('regionStoryCountBadge');
+      const clearBtn = document.getElementById('mapClearRegionBtn');
+      const sBadge = document.getElementById('regionSafetyBadge');
+      const sNote = document.getElementById('regionSafetyNote');
+
+      const meta = getRegionMeta(state.region);
+      const count = countStoriesForRegion(state.region);
+      badge.textContent = `${count} ${count === 1 ? 'story' : 'stories'}`;
+
+      if (meta) {
+        title.textContent = meta.id;
+        capital.textContent = `Capital: ${meta.capital}`;
+        pop.textContent = meta.pop;
+        area.textContent = meta.area;
+        clearBtn.classList.remove('hidden');
+
+        const badgeColor = {
+          low: 'bg-emeraldEt-600 text-white',
+          caution: 'bg-goldEt-400 text-emeraldEt-900',
+          reconsider: 'bg-orange-500 text-white',
+          high: 'bg-crimsonEt-600 text-white'
+        }[meta.safetyLevel] || 'elevated-surface text-muted';
+        sBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeColor}`;
+        sBadge.textContent = meta.safetyLabel;
+        sNote.textContent = meta.safetyNote;
+      } else {
+        title.textContent = 'All of Ethiopia';
+        capital.textContent = '14 regions & chartered cities';
+        pop.textContent = '133.6M+';
+        area.textContent = '1,127,127';
+        clearBtn.classList.add('hidden');
+        sBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-goldEt-400/25 text-goldEt-600 dark:text-goldEt-300';
+        sBadge.textContent = 'Verify Official Advisories';
+        sNote.textContent = 'Tap any region on the map or below to view general safety notes from US State Dept (Aug 2026) & UK FCDO (Nov/Dec 2026).';
+      }
+    }
+
+    function renderRegionChips() {
+      const grid = document.getElementById('regionChipGrid');
+      if (!grid) return;
+      const dotColors = { low: 'bg-[#10784D]', caution: 'bg-[#D99A1E]', reconsider: 'bg-[#E06A24]', high: 'bg-[#B8292F]' };
+      grid.innerHTML = ETHIOPIA_REGIONS.map(r => {
+        const active = state.region === r.id;
+        const c = countStoriesForRegion(r.id);
+        return `
+          <button type="button" data-map-chip="${escapeHTML(r.id)}"
+            class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-all flex items-center gap-1.5 ${
+              active ? 'bg-emeraldEt-600 text-white ring-1 ring-goldEt-400' : 'elevated-surface text-muted hover:text-[var(--text-primary)]'
+            }">
+            ${state.safetyLayer ? `<span class="w-2 h-2 rounded-full ${dotColors[r.safetyLevel]} shrink-0"></span>` : ''}
+            <span>${escapeHTML(r.id)}</span>
+            ${c > 0 ? `<span class="px-1 rounded-full text-[9px] ${active ? 'bg-goldEt-400 text-emeraldEt-900' : 'bg-emeraldEt-600/15 text-emeraldEt-700 dark:text-goldEt-400'} font-bold">${c}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderMapStories() {
+      const heading = document.getElementById('mapStoriesHeading');
+      const grid = document.getElementById('mapStoriesGrid');
+      const stories = state.region ? getAllStories().filter(s => s.region === state.region) : getAllStories().slice(0, 6);
+      heading.textContent = state.region ? `${state.region} Updates (${stories.length})` : 'Featured Regional Highlights';
+      if (stories.length === 0) {
+        grid.innerHTML = `<div class="md:col-span-2 card-surface rounded-2xl p-6 text-center space-y-2"><p class="font-bold text-sm">No tagged stories for ${escapeHTML(state.region)} yet</p><p class="text-xs text-muted">Try adding a local tip in the Post tab, or explore another region.</p></div>`;
+      } else {
+        grid.innerHTML = stories.map(s => buildStoryCard(s)).join('');
+      }
+      refreshIcons();
+    }
+
+    function renderPinsOnProjection(svg, projection) {
+      const pinsGroup = svg.append('g').attr('class', 'pins-layer');
+      const pins = pinsGroup.selectAll('g.map-pin')
+        .data(ETHIOPIA_REGIONS)
+        .enter()
+        .append('g')
+        .attr('class', 'map-pin')
+        .attr('transform', d => {
+          const coords = projection([d.lon, d.lat]);
+          return coords ? `translate(${coords[0]},${coords[1]})` : 'translate(-100,-100)';
+        })
+        .on('click', (event, d) => {
+          event.stopPropagation();
+          selectRegion(d.id);
+        });
+
+      pins.append('circle')
+        .attr('class', 'pin-dot')
+        .attr('r', d => (d.id === 'Addis Ababa' ? 6.5 : 4.5))
+        .attr('fill', d => (d.id === 'Addis Ababa' ? '#B8292F' : '#0B5D3B'))
+        .attr('stroke', '#FFFFFF')
+        .attr('stroke-width', 1.5);
+
+      pins.append('text')
+        .attr('x', 8)
+        .attr('y', 3)
+        .attr('font-size', d => (d.id === 'Addis Ababa' ? '10px' : '8.5px'))
+        .attr('font-weight', d => (d.id === 'Addis Ababa' ? '800' : '600'))
+        .attr('fill', 'var(--text-primary)')
+        .style('pointer-events', 'none')
+        .style('paint-order', 'stroke')
+        .style('stroke', 'var(--bg-card)')
+        .style('stroke-width', '3px')
+        .style('stroke-linejoin', 'round')
+        .text(d => (d.id === 'Central Ethiopia' ? 'Hosaina' : d.id === 'South West Ethiopia' ? 'Bonga' : d.id === 'Benishangul-Gumuz' ? 'Asosa' : d.id));
+    }
+
+    async function initEthiopiaMap() {
+      const container = document.getElementById('ethiopiaMapContainer');
+      const loader = document.getElementById('mapLoader');
+      const statusDot = document.getElementById('mapStatusDot');
+      const statusText = document.getElementById('mapStatusText');
+      const modeLabel = document.getElementById('mapModeLabel');
+
+      renderRegionChips();
+      updateRegionPanel();
+
+      const width = container.clientWidth || 560;
+      const height = container.clientHeight || 380;
+
+      const svg = d3.select(container).append('svg')
+        .attr('viewBox', `0 0 ${width} ${height}`)
+        .attr('class', 'w-full h-full')
+        .style('display', 'none');
+
+      activeMapSvg = svg;
+
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/wmgeolab/geoBoundaries/9469f09/releaseData/gbOpen/ETH/ADM1/geoBoundaries-ETH-ADM1.topojson');
+        if (!res.ok) throw new Error('ADM1 fetch failed');
+        const topo = await res.json();
+        const geo = topojson.feature(topo, topo.objects[Object.keys(topo.objects)[0]]);
+        const projection = d3.geoMercator().fitExtent([[22, 22], [width - 22, height - 22]], geo);
+        const pathGen = d3.geoPath().projection(projection);
+
+        svg.append('g').selectAll('path').data(geo.features).enter().append('path')
+          .attr('class', 'eth-region-path')
+          .attr('d', pathGen)
+          .on('click', (event, d) => {
+            const rawName = d.properties?.shapeName || d.properties?.NAME_1 || d.properties?.name || '';
+            selectRegion(matchRegionByName(rawName) || 'Addis Ababa');
+          })
+          .append('title')
+          .text(d => d.properties?.shapeName || d.properties?.NAME_1 || 'Ethiopia Region');
+
+        renderPinsOnProjection(svg, projection);
+        if (loader) loader.remove();
+        svg.style('display', 'block');
+        statusDot.className = 'w-2 h-2 rounded-full bg-emeraldEt-500';
+        statusText.textContent = 'Interactive ADM1 Ethiopia regions ready';
+        modeLabel.textContent = 'ADM1 Polygons';
+        state.mapLoaded = true;
+        highlightMapRegion();
+        return;
+      } catch (err) {}
+
+      try {
+        const worldRes = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');
+        if (!worldRes.ok) throw new Error('World atlas fetch failed');
+        const world = await worldRes.json();
+        const countries = topojson.feature(world, world.objects.countries);
+        const ethFeature = countries.features.find(f => String(f.id) === '231');
+        if (!ethFeature) throw new Error('Ethiopia polygon not found');
+
+        const projection = d3.geoMercator().fitExtent([[28, 28], [width - 28, height - 28]], ethFeature);
+        const pathGen = d3.geoPath().projection(projection);
+        svg.append('path').datum(ethFeature).attr('d', pathGen).attr('fill', 'var(--map-base)').attr('stroke', '#0B5D3B').attr('stroke-width', 2);
+        renderPinsOnProjection(svg, projection);
+        if (loader) loader.remove();
+        svg.style('display', 'block');
+        statusDot.className = 'w-2 h-2 rounded-full bg-goldEt-400';
+        statusText.textContent = 'Interactive Ethiopia outline & regional capital pins';
+        modeLabel.textContent = 'Regional Pins';
+        state.mapLoaded = true;
+        highlightMapRegion();
+      } catch (err2) {
+        svg.remove();
+        if (loader) loader.innerHTML = `<p class="text-sm font-bold">Map preview unavailable offline</p><p class="text-xs text-muted mt-1">Use the region buttons beside this panel to filter Ethiopia news and safety notes.</p>`;
+        statusDot.className = 'w-2 h-2 rounded-full bg-crimsonEt-600';
+        statusText.textContent = 'Use region selector chips below';
+      }
+    }
+
+    function populateRegionSelect() {
+      document.getElementById('postRegion').innerHTML = ETHIOPIA_REGIONS.map(r => `<option value="${escapeHTML(r.id)}">${escapeHTML(r.id)}</option>`).join('');
+    }
+
+    function renderUserPosts() {
+      document.getElementById('userPostsCount').textContent = String(state.userPosts.length);
+      const listEl = document.getElementById('userPostsList');
+      listEl.innerHTML = state.userPosts.length === 0
+        ? `<p class="text-xs text-muted card-surface rounded-2xl p-4">No custom posts submitted yet.</p>`
+        : state.userPosts.map(p => buildStoryCard(p, { showDelete: true })).join('');
+      refreshIcons();
+    }
+
+    function handlePostSubmit(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('postFormError');
+      const title = document.getElementById('postTitle').value.trim();
+      const url = document.getElementById('postUrl').value.trim();
+      const source = document.getElementById('postSource').value.trim();
+      const category = document.getElementById('postCategory').value;
+      const region = document.getElementById('postRegion').value;
+      const summary = document.getElementById('postSummary').value.trim();
+
+      if (!title || !url || !source || !summary) {
+        errEl.textContent = 'Please complete all required fields.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!/^https:\/\/\S+\.\S+/.test(url)) {
+        errEl.textContent = 'Please enter a valid https:// source URL.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      state.userPosts.unshift({ id: `tip-${Date.now()}`, title, url, source, category, region, summary, date: today, isUserPost: true });
+      safeSetJSON(STORAGE_KEYS.userPosts, state.userPosts);
+      e.target.reset();
+      showToast('Post added to your local feed');
+      renderUserPosts();
+      renderFeed();
+      setView('feed');
+    }
+
+    function deleteUserPost(postId) {
+      state.userPosts = state.userPosts.filter(p => p.id !== postId);
+      state.bookmarks = state.bookmarks.filter(b => b !== postId);
+      safeSetJSON(STORAGE_KEYS.userPosts, state.userPosts);
+      safeSetJSON(STORAGE_KEYS.bookmarks, state.bookmarks);
+      updateSavedBadges();
+      renderUserPosts();
+      renderFeed();
+      if (state.view === 'saved') renderSaved();
+      showToast('Post removed');
+    }
+
+    function copyShareLink() {
+      const shareText = 'BROOK-IT — Ethiopia News, Markets, Regions & Guide Web App (mobile-first, PWA-ready)';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareText).then(() => showToast('App info copied to clipboard')).catch(() => fallbackCopy(shareText));
+      } else {
+        fallbackCopy(shareText);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('App info copied to clipboard');
+      } catch (e) {
+        showToast('Ready to share from your browser');
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* =========================================================================
+       EVENT WIRING
+       ========================================================================= */
+    function bindEvents() {
+      // Market bar controls
+      document.querySelectorAll('.market-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.marketTab = btn.dataset.marketTab;
+          renderMarketBar();
+        });
+      });
+      document.getElementById('marketSortBtn').addEventListener('click', () => {
+        state.marketDesc = !state.marketDesc;
+        renderMarketBar();
+      });
+
+      // Brand & Hero buttons
+      document.getElementById('brandHomeBtn').addEventListener('click', () => setView('feed'));
+      document.getElementById('heroOpenMapBtn').addEventListener('click', () => setView('map'));
+      document.getElementById('heroOpenGuideBtn').addEventListener('click', () => setView('guide'));
+      document.getElementById('heroOpenFxBtn').addEventListener('click', () => setView('fx'));
+      document.getElementById('openFxFromMarketBtn').addEventListener('click', () => setView('fx'));
+      document.getElementById('fxSwapBtn').addEventListener('click', () => { state.fxToEtb = !state.fxToEtb; updateFxConverter(); });
+      document.getElementById('fxAmountInput').addEventListener('input', updateFxConverter);
+      document.getElementById('fxCurrencySelect').addEventListener('change', updateFxConverter);
+      document.getElementById('fxSearchInput').addEventListener('input', (e) => { state.fxSearch = e.target.value; renderFxView(); });
+      document.getElementById('fxRegionFilter').addEventListener('change', (e) => { state.fxRegion = e.target.value; renderFxView(); });
+      document.getElementById('fxTableSortBtn').addEventListener('click', () => { state.fxDesc = !state.fxDesc; renderFxView(); });
+      document.getElementById('goToFeedFromSavedBtn').addEventListener('click', () => setView('feed'));
+      document.getElementById('shareAppBtn').addEventListener('click', copyShareLink);
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+      });
+
+      const marquee = document.getElementById('marqueeWrap');
+      marquee.addEventListener('click', () => marquee.classList.toggle('paused'));
+
+      // SOS Emergency Modal
+      const sosModal = document.getElementById('sosModal');
+      const openSos = () => { sosModal.classList.remove('hidden'); refreshIcons(); };
+      const closeSos = () => sosModal.classList.add('hidden');
+      document.getElementById('sosHeaderBtn').addEventListener('click', openSos);
+      document.getElementById('mapSosBtn').addEventListener('click', openSos);
+      document.getElementById('guideSosBtn').addEventListener('click', openSos);
+      document.getElementById('closeSosModalBtn').addEventListener('click', closeSos);
+      document.getElementById('closeSosModalOkBtn').addEventListener('click', closeSos);
+      sosModal.addEventListener('click', (e) => { if (e.target === sosModal) closeSos(); });
+
+      // PWA modal
+      const pwaModal = document.getElementById('pwaModal');
+      const openPwa = () => pwaModal.classList.remove('hidden');
+      const closePwa = () => pwaModal.classList.add('hidden');
+      document.getElementById('pwaInfoBtn').addEventListener('click', openPwa);
+      document.getElementById('openInstallFromBanner').addEventListener('click', openPwa);
+      document.getElementById('closePwaModalBtn').addEventListener('click', closePwa);
+      document.getElementById('closePwaModalOkBtn').addEventListener('click', closePwa);
+      pwaModal.addEventListener('click', (e) => { if (e.target === pwaModal) closePwa(); });
+
+      // Nav
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.addEventListener('click', () => setView(btn.dataset.nav));
+      });
+
+      // Feed search & reset
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', (e) => { state.search = e.target.value; renderFeed(); });
+      document.getElementById('clearSearchBtn').addEventListener('click', () => { state.search = ''; searchInput.value = ''; renderFeed(); });
+
+      const resetAll = () => { state.category = 'All'; state.region = null; state.search = ''; searchInput.value = ''; highlightMapRegion(); renderFeed(); };
+      document.getElementById('resetAllFiltersBtn').addEventListener('click', resetAll);
+      document.getElementById('emptyResetBtn').addEventListener('click', resetAll);
+      document.getElementById('activeRegionPill').addEventListener('click', () => { state.region = null; highlightMapRegion(); renderFeed(); });
+
+      // Map controls
+      document.getElementById('toggleSafetyLayerBtn').addEventListener('click', toggleSafetyLayer);
+      document.getElementById('mapClearRegionBtn').addEventListener('click', () => {
+        state.region = null; highlightMapRegion(); updateRegionPanel(); renderRegionChips(); renderMapStories(); renderFeed();
+      });
+      document.getElementById('jumpToFilteredFeedBtn').addEventListener('click', () => setView('feed'));
+
+      // Guide controls
+      const guideSearch = document.getElementById('guideSearchInput');
+      const guideArea = document.getElementById('guideAreaSelect');
+      guideSearch.addEventListener('input', (e) => { state.guideSearch = e.target.value; renderGuide(); });
+      guideArea.addEventListener('change', (e) => { state.guideArea = e.target.value; renderGuide(); });
+      document.getElementById('guideResetBtn').addEventListener('click', () => {
+        state.guideCategory = 'All'; state.guideArea = 'All Areas'; state.guideSearch = '';
+        guideSearch.value = ''; guideArea.value = 'All Areas'; renderGuide();
+      });
+
+      // Saved & Post
+      document.getElementById('clearSavedBtn').addEventListener('click', () => {
+        state.bookmarks = []; safeSetJSON(STORAGE_KEYS.bookmarks, []); updateSavedBadges(); renderSaved(); renderFeed(); showToast('All bookmarks cleared');
+      });
+      document.getElementById('postForm').addEventListener('submit', handlePostSubmit);
+
+      // Event delegation
+      document.body.addEventListener('click', (e) => {
+        const catBtn = e.target.closest('[data-cat]');
+        if (catBtn) { state.category = catBtn.dataset.cat; renderFeed(); return; }
+        const gCatBtn = e.target.closest('[data-guide-cat]');
+        if (gCatBtn) { state.guideCategory = gCatBtn.dataset.guideCat; renderGuide(); return; }
+        const bmkBtn = e.target.closest('[data-bookmark]');
+        if (bmkBtn) { toggleBookmark(bmkBtn.dataset.bookmark); return; }
+        const regFilterBtn = e.target.closest('[data-filter-region]');
+        if (regFilterBtn) {
+          state.region = regFilterBtn.dataset.filterRegion;
+          highlightMapRegion(); renderFeed();
+          if (state.view !== 'feed') setView('feed');
+          showToast(`Filtered by ${state.region}`);
+          return;
+        }
+        const mapChip = e.target.closest('[data-map-chip]');
+        if (mapChip) { selectRegion(mapChip.dataset.mapChip); return; }
+        const storeBtn = e.target.closest('[data-open-store]');
+        if (storeBtn) {
+          const isIos = storeBtn.dataset.openStore === 'ios';
+          openPwa();
+          const iosEl = document.getElementById('storeFocusIos');
+          const andEl = document.getElementById('storeFocusAndroid');
+          if (iosEl && andEl) {
+            iosEl.classList.toggle('ring-2', isIos);
+            iosEl.classList.toggle('ring-goldEt-400', isIos);
+            andEl.classList.toggle('ring-2', !isIos);
+            andEl.classList.toggle('ring-goldEt-400', !isIos);
+          }
+          showToast(isIos ? 'iPhone install steps opened (Safari)' : 'Android install steps opened (Chrome)');
+          return;
+        }
+        const srcTypeBtn = e.target.closest('[data-source-type]');
+        if (srcTypeBtn) { state.sourceType = srcTypeBtn.dataset.sourceType; renderSources(); return; }
+        const delBtn = e.target.closest('[data-delete-post]');
+        if (delBtn) deleteUserPost(delBtn.dataset.deletePost);
+      });
+    }
+
+
+    /* =========================================================================
+       ETB EXCHANGE RATES (Verified Dec 23, 2026 & NBE Indicative Rates)
+       ========================================================================= */
+    const ETB_RATES = [
+      { code: 'KWD', name: 'Kuwaiti Dinar', region: 'Middle East / Gulf', rate: 516.92, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'GBP', name: 'British Pound', region: 'Major Global', rate: 207.35, source: 'NBE Indicative', date: 'Dec 2026', url: 'https://nbe.gov.et/exchange/' },
+      { code: 'CHF', name: 'Swiss Franc', region: 'Major Global', rate: 186.57, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'EUR', name: 'Euro', region: 'Major Global', rate: 173.63, source: 'NBE Indicative', date: 'Dec 2026', url: 'https://nbe.gov.et/exchange/' },
+      { code: 'USD', name: 'US Dollar', region: 'Major Global', rate: 161.68, source: 'Market / NBE Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'CAD', name: 'Canadian Dollar', region: 'Major Global', rate: 112.27, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'AUD', name: 'Australian Dollar', region: 'Asia-Pacific', rate: 104.77, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'QAR', name: 'Qatari Riyal', region: 'Middle East / Gulf', rate: 44.34, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'AED', name: 'UAE Dirham', region: 'Middle East / Gulf', rate: 44.02, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'SAR', name: 'Saudi Riyal', region: 'Middle East / Gulf', rate: 43.00, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'CNY', name: 'Chinese Yuan', region: 'Asia-Pacific', rate: 24.21, source: 'NBE Indicative', date: 'Dec 2026', url: 'https://nbe.gov.et/exchange/' },
+      { code: 'NOK', name: 'Norwegian Krone', region: 'Nordic', rate: 16.20, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'SEK', name: 'Swedish Krona', region: 'Nordic', rate: 15.37, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'ZAR', name: 'South African Rand', region: 'Africa', rate: 9.16, source: 'NBE Indicative', date: 'Dec 2026', url: 'https://nbe.gov.et/exchange/' },
+      { code: 'EGP', name: 'Egyptian Pound', region: 'Africa', rate: 3.00, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'INR', name: 'Indian Rupee', region: 'Asia-Pacific', rate: 1.74, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'KES', name: 'Kenyan Shilling', region: 'Africa', rate: 1.24, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'JPY', name: 'Japanese Yen', region: 'Asia-Pacific', rate: 1.00, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' },
+      { code: 'NGN', name: 'Nigerian Naira', region: 'Africa', rate: 0.1156, source: 'Mid-Market Ref', date: 'Dec 23, 2026', url: 'https://exchange.et/' }
+    ];
+
+    function populateFxSelect() {
+      const sel = document.getElementById('fxCurrencySelect');
+      if (!sel) return;
+      sel.innerHTML = ETB_RATES.map(r =>
+        `<option value="${escapeHTML(r.code)}" ${r.code === 'USD' ? 'selected' : ''}>${escapeHTML(r.code)} — ${escapeHTML(r.name)}</option>`
+      ).join('');
+    }
+
+    function updateFxConverter() {
+      const amtInput = document.getElementById('fxAmountInput');
+      const sel = document.getElementById('fxCurrencySelect');
+      const out = document.getElementById('fxResultOutput');
+      const lbl = document.getElementById('fxDirectionLabel');
+      if (!amtInput || !sel || !out || !lbl) return;
+      const amt = parseFloat(amtInput.value);
+      const item = ETB_RATES.find(r => r.code === sel.value) || ETB_RATES[4];
+      lbl.textContent = state.fxToEtb ? `${item.code} → ETB` : `ETB → ${item.code}`;
+      if (!Number.isFinite(amt) || amt < 0) {
+        out.textContent = 'Enter a valid amount';
+        return;
+      }
+      if (state.fxToEtb) {
+        const res = amt * item.rate;
+        out.textContent = `${res.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+      } else {
+        const res = item.rate > 0 ? amt / item.rate : 0;
+        out.textContent = `${res.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${item.code}`;
+      }
+    }
+
+    function renderFxView() {
+      updateFxConverter();
+      const sortLbl = document.getElementById('fxTableSortLabel');
+      if (sortLbl) sortLbl.textContent = state.fxDesc ? 'High → Low' : 'Low → High';
+
+      const q = state.fxSearch.trim().toLowerCase();
+      const rows = ETB_RATES
+        .filter(r => {
+          const regOk = state.fxRegion === 'All' || r.region === state.fxRegion;
+          const qOk = !q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.region.toLowerCase().includes(q);
+          return regOk && qOk;
+        })
+        .sort((a, b) => state.fxDesc ? b.rate - a.rate : a.rate - b.rate);
+
+      const body = document.getElementById('fxTableBody');
+      if (!body) return;
+      if (rows.length === 0) {
+        body.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-muted font-medium">No matching currencies found.</td></tr>`;
+        return;
+      }
+      body.innerHTML = rows.map(r => {
+        const buy = r.rate;
+        const sell = r.rate * 1.02;
+        const digits = r.rate < 1 ? 4 : 2;
+        return `
+          <tr class="hover:bg-[var(--bg-elevated)] transition-colors">
+            <td class="px-4 py-3">
+              <div class="font-extrabold text-sm">${escapeHTML(r.code)}</div>
+              <div class="text-[11px] text-muted">${escapeHTML(r.name)}</div>
+            </td>
+            <td class="px-3 py-3 hidden sm:table-cell text-muted font-medium">${escapeHTML(r.region)}</td>
+            <td class="px-3 py-3 text-right font-extrabold text-emeraldEt-700 dark:text-goldEt-400 whitespace-nowrap">${r.rate.toFixed(digits)} ETB</td>
+            <td class="px-3 py-3 text-right hidden md:table-cell text-muted whitespace-nowrap">${buy.toFixed(digits)} / ${sell.toFixed(digits)}</td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <a href="${escapeHTML(r.url)}" target="_blank" rel="noopener noreferrer" class="font-semibold text-emeraldEt-600 dark:text-goldEt-400 hover:underline inline-flex items-center gap-1">
+                <span>${escapeHTML(r.source)}</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+              <div class="text-[10px] text-muted">${escapeHTML(r.date)}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderMarketBar();
+      populateFxSelect();
+      populateRegionSelect();
+      populateGuideAreas();
+      renderTicker();
+      renderSources();
+      renderGuide();
+      renderFeed();
+      updateSavedBadges();
+      bindEvents();
+      setView('feed');
+    });
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
